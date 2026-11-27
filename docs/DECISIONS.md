@@ -385,3 +385,23 @@ the `axiom-installd` daemon of ADR-026. Full record: [decisions/035-live-desktop
 ## ADR-016 amendment (2026-11-24): Hyprland is the default compositor again
 Per the pre-Phase-8 audit (R1) and the user's decision, `axiom-session` defaults to Hyprland; labwc is the fallback and the
 opt-out (`/etc/axiom/compositor` = `labwc`). ADR-031 is Accepted as the default; the idle RAM/CPU comparison is still to be recorded.
+
+## ADR-037: Selective reuse of Omarchy components (accepted)
+
+Axiom harvests proven Omarchy plumbing (hardware quirks, packages, themes, migrations) into `axiom-*` paths with MIT attribution; it does not fork or rebase. Amends ADR-001. Full record: [decisions/037-selective-omarchy-reuse.md](decisions/037-selective-omarchy-reuse.md).
+
+## ADR-038: Image-based installer with deferred first-boot setup (proposed)
+
+Install from a prebuilt root image; machine-specific work runs in a trusted first-boot queue. Full record: [decisions/038-image-based-installer.md](decisions/038-image-based-installer.md).
+
+## ADR-039: Coding-agent integration without a privileged AI path (proposed)
+
+Launcher, usage panel, skills and local models for 0.1; no auto-approve flags, no root agents. Full record: [decisions/039-agent-integration.md](decisions/039-agent-integration.md).
+
+## ADR-040: Default-deny firewall (proposed)
+
+`ufw` default-deny inbound, changes through polkit-gated `axiom-pkgd`. Full record: [decisions/040-firewall.md](decisions/040-firewall.md).
+
+## ADR-041: Desktop keyring (proposed)
+
+`gnome-keyring` unlocked at login via PAM. Full record: [decisions/041-keyring.md](decisions/041-keyring.md).

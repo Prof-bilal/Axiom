@@ -34,6 +34,13 @@ def sources():
 
 
 class PackageParity(unittest.TestCase):
+    def test_signature_public_key_ships_to_the_installed_system(self):
+        path = "/usr/share/axiom/keys"
+        self.assertIn(path, ai.OVERLAY)
+        text = open(os.path.join(REPO, "iso/phase3/airootfs" + path, "axiom.pub")).read()
+        self.assertTrue(text.startswith("untrusted comment: minisign public key"))
+        self.assertNotIn("secret key", text)
+
     def test_every_exec_d_tool_is_installed(self):
         used = {}
         for path, text in sources():

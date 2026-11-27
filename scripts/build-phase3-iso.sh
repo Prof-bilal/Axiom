@@ -53,6 +53,9 @@ _rm_work "$WORK"
 # Stage a private copy of the profile and place the built shell inside it.
 mkdir -p "$WORK"
 cp -r "$PROFILE_SRC" "$WORK/profile"
+# The live system gets the same pacman.conf (no low-speed abort during pacstrap); pacman keeps it and
+# writes its packaged default as .pacnew.
+install -D -m 644 "$PROFILE_SRC/pacman.conf" "$WORK/profile/airootfs/etc/pacman.conf"
 install -d "$WORK/profile/airootfs/usr/local/share/axiom"
 cp -r "$SHELL_SRC" "$WORK/profile/airootfs/usr/local/share/axiom/shell"
 # Core apps (Phase 4): staged as a sibling of the shell; shell/apps is a
@@ -103,16 +106,22 @@ else
   echo "build-phase3-iso: warning: $_KR/archlinux.gpg missing; using host keyring behavior" >&2
 fi
 
-# Inject the build keyring into the staged pacman.conf.
-python3 - "$WORK/profile/pacman.conf" "$KEYRING" <<'PY'
+# A package cache of our own: on a host with extra repositories (Omarchy), the host cache can hold a
+# differently signed package under the same file name, and the build then fails signature checks.
+PKGCACHE="${AXIOM_PKG_CACHE:-$ROOT/iso/pkg-cache}"
+mkdir -p "$PKGCACHE"
+
+# Inject the build keyring and package cache into the staged pacman.conf.
+python3 - "$WORK/profile/pacman.conf" "$KEYRING" "$PKGCACHE" <<'PY'
 import sys
-path, keyring = sys.argv[1], sys.argv[2]
+path, keyring, cache = sys.argv[1:4]
 lines = open(path).read().splitlines()
 out = []
 for line in lines:
     out.append(line)
     if line.strip() == "[options]":
         out.append(f"GPGDir = {keyring}/")
+        out.append(f"CacheDir = {cache}/")
 open(path, "w").write("\n".join(out) + "\n")
 PY
 

@@ -53,6 +53,6 @@ Two different trust mechanisms were conflated and are now separate:
   `Optional`. `axiom-pkgd install` copies `<file>.sig` next to the staged package so pacman can check it, and logs
   the file name, sha256 and whether a signature was present. An unsigned package, or one signed by a key that is not in
   the keyring, is refused. To trust a publisher the admin imports and locally signs the key with `pacman-key`.
-- **AppImages** keep the minisign check against `/usr/share/axiom/keys/axiom.pub`. That public key is **not yet shipped**:
-  the maintainer must generate the pair (`minisign -G`), keep the secret key outside the repository, and commit only the
-  `.pub` under `iso/phase3/airootfs/usr/share/axiom/keys/`. Until then every AppImage is "unsigned" and needs admin approval.
+- **AppImages** keep the minisign check against `/usr/share/axiom/keys/axiom.pub`. The public key ships in
+  `iso/phase3/airootfs/usr/share/axiom/keys/axiom.pub` and the installer copies it to the installed system; the secret
+  key stays with the maintainer, outside the repository. Not yet verified in QEMU with a signed AppImage.

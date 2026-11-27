@@ -55,8 +55,14 @@ BASE_PACKAGES = [
     "grim", "wf-recorder", "wl-clipboard", "minisign", "bubblewrap", "flatpak", "distrobox", "podman",
     "polkit-gnome", "xdg-desktop-portal-hyprland", "rsync", "less", "man-db", "dosfstools", "exfatprogs",
     "usbutils",
+    # Hub user-scope installers (npm, pipx, AppImage runtime), as on the live image.
+    "npm", "python-pipx", "fuse2",
+    # Daily driver (Phase 8): idle lock, firewall (ADR-040), printing, removable media, viewers.
+    "hypridle", "ufw", "cups", "cups-pdf", "cups-pk-helper", "system-config-printer", "avahi",
+    "udisks2", "udiskie", "gvfs-mtp", "imv", "mpv", "zathura", "zathura-pdf-mupdf",
 ]
-SERVICES = ["NetworkManager", "bluetooth", "power-profiles-daemon", "systemd-timesyncd", "qemu-guest-agent"]
+SERVICES = ["NetworkManager", "bluetooth", "power-profiles-daemon", "systemd-timesyncd", "qemu-guest-agent",
+            "ufw", "cups.socket", "avahi-daemon"]
 
 # Snapshots for updates and rollback (ADR-033). Inside the installer's chroot /.snapshots is busy,
 # so the setup is a one-time service that runs on the first boot of the installed system, when
@@ -99,6 +105,9 @@ RemainAfterExit=yes
 WantedBy=multi-user.target
 EOU
 systemctl enable axiom-snapper-setup.service"""]
+# ADR-040: ufw ships with ENABLED=no; its packaged defaults deny inbound and allow outbound.
+FIREWALL_SETUP = ["sed -i 's/^ENABLED=no/ENABLED=yes/' /etc/ufw/ufw.conf && grep -q '^ENABLED=yes' /etc/ufw/ufw.conf"]
+
 # Axiom-owned files copied from the live medium into the target (nothing else).
 OVERLAY = [
     "/etc/axiom", "/etc/polkit-1/rules.d/50-axiom-session-power.rules",
@@ -109,7 +118,7 @@ OVERLAY = [
     "/usr/local/bin/axiom-app", "/usr/local/bin/axiom-greeting", "/usr/local/bin/axiom-session",
     "/usr/local/bin/axiom-shell", "/usr/local/bin/axiom-terminal", "/usr/local/share/axiom",
     "/usr/local/bin/axiom-pkgd", "/usr/local/bin/axiom-pkg-update", "/usr/local/bin/axiom-pkg-rollback", "/usr/local/bin/axiom-boot-sync",
-    "/usr/local/share/applications", "/usr/share/icons/axiom-cursors", "/usr/share/icons/default", "/usr/share/icons/hicolor/256x256/apps",
+    "/usr/share/axiom/keys", "/usr/local/share/applications", "/usr/share/icons/axiom-cursors", "/usr/share/icons/default", "/usr/share/icons/hicolor/256x256/apps",
     "/usr/share/icons/hicolor/scalable", "/usr/local/share/themes",
 ]
 
@@ -236,7 +245,7 @@ def build_config(f, disk_path, disk_bytes):
         "hostname": f["hostname"], "kernels": ["linux", "linux-lts"],
         "locale_config": {"kb_layout": f["keyboard"], "sys_enc": "UTF-8", "sys_lang": f["locale"]},
         "network_config": {"type": "nm"}, "ntp": True, "offline": False,
-        "packages": BASE_PACKAGES, "services": SERVICES, "custom_commands": SNAPPER_SETUP,
+        "packages": BASE_PACKAGES, "services": SERVICES, "custom_commands": SNAPPER_SETUP + FIREWALL_SETUP,
         "swap": {"enabled": True, "algorithm": "zstd"}, "timezone": f["timezone"], "script": "guided",
     }
     if f["luks"]:

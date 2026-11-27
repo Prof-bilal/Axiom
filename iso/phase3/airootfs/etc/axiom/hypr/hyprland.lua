@@ -11,6 +11,9 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 -- Started once the compositor is up (labwc equivalent: /etc/axiom/labwc/autostart).
 hl.on("hyprland.start", function()
     hl.exec_cmd("/usr/local/bin/axiom-shell >/dev/null 2>&1")
+    -- Idle lock and lock before suspend; automount removable media.
+    hl.exec_cmd("hypridle -c /etc/axiom/hypridle.conf >/dev/null 2>&1")
+    hl.exec_cmd("udiskie --no-tray >/dev/null 2>&1")
     -- Admin password prompts (pkexec) are answered by the Axiom Shell's own polkit
     -- agent (PolkitDialog.qml); it starts polkit-gnome itself if it cannot register.
 end)

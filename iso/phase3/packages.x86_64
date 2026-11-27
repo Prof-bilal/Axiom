@@ -196,3 +196,19 @@ fuse2
 # .deb files (click-to-install): rootless container so a Debian package never touches the Arch system
 distrobox
 podman
+
+# --- Daily driver (Phase 8): idle lock, printing, removable media, viewers. Keep in step with BASE_PACKAGES ---
+hypridle
+cups
+cups-pdf
+cups-pk-helper
+system-config-printer
+avahi
+udisks2
+udiskie
+gvfs-mtp
+imv
+mpv
+zathura
+zathura-pdf-mupdf
+ufw

@@ -15,6 +15,7 @@
 # ISO build artifacts (regenerated; never commit)
 iso/work*/
 iso/out*/
+iso/pkg-cache/
 *.iso
 *.iso.sha256
 *.qcow2

@@ -15,6 +15,8 @@ Checks, in order:
   5. a broken system after the update (htop's binary removed) is detected
   6. axiom-pkg-rollback to the 'before update' snapshot, reboot, and the system is back:
      htop runs, the file written after the snapshot is gone, the file written before it is kept
+  7. kernel bump (ADR-036): between 4 and 6 the kernel is swapped for another Arch Linux Archive
+     release; after the rollback the snapshot's kernel runs, /boot holds its image and a module loads
 
 Exit codes: 0 all checks pass, 1 a check failed, 2 usage, 3 the guest never reached a login prompt.
 Evidence: OUTDIR/transcript.txt (every root command with rc and output), serial log and screendump.
@@ -94,10 +96,10 @@ g.check(ok, "first-boot snapper setup finished and the root config exists")
 
 # 2. helper refusals (negative checks)
 # A PATH with `id` but no snapper: the helper must find snapper missing (exit 3), not refuse on the root check.
-rc, out = g.sh("mkdir -p /tmp/nosnap && ln -sf /usr/bin/id /tmp/nosnap/id; env PATH=/tmp/nosnap /bin/sh /usr/local/bin/axiom-pkgd update; echo RC=$?; rm -rf /tmp/nosnap", 60)
+rc, out = g.sh("mkdir -p /tmp/nosnap && ln -sf /usr/bin/id /tmp/nosnap/id; env PATH=/tmp/nosnap AXIOM_PKGD_VIA=wrapper /bin/sh /usr/local/bin/axiom-pkgd update; echo RC=$?; rm -rf /tmp/nosnap", 60)
 g.check("RC=3" in out, "update refused when snapper is missing (exit 3, no pacman run)")
-rc, out = g.sh("/usr/local/bin/axiom-pkgd rollback abc; echo RC=$?", 30)
-g.check("RC=2" in out, "rollback refused for a non-numeric snapshot id")
+rc, out = g.sh("AXIOM_PKGD_VIA=wrapper /usr/local/bin/axiom-pkgd rollback abc; echo RC=$?", 30)
+g.check("RC=2" in out and "invalid snapshot number" in out, "rollback refused for a non-numeric snapshot id")
 rc, out = g.sh("/usr/local/bin/axiom-pkgd snapshot 'a;rm -rf /'; echo RC=$?", 30)
 g.check("RC=2" in out, "snapshot refused for a description with shell characters")
 rc, out = user_cmd(g, "pkexec /usr/local/bin/axiom-pkg-update; echo RC=$?", 60)
@@ -130,6 +132,31 @@ g.sh("echo after-update > /etc/axiom-after-update", 20)
 rc, out = g.sh("rm -f /usr/bin/htop && (htop --version >/dev/null 2>&1; echo RC=$?)", 30)
 g.check("RC=0" not in out, "a broken binary is detected after the update")
 
+# 7a. change the kernel after the snapshot, so the rollback has to restore /boot too (ADR-036).
+# Any other signed release exercises the mismatch; AXIOM_TEST_KERNEL_URL pins one.
+kver_cmd = f"grep -lx linux /.snapshots/{snap or '0'}/snapshot/usr/lib/modules/*/pkgbase | cut -d/ -f8"
+old_kver = g.sh(kver_cmd, 20)[1].strip()
+g.check(bool(old_kver), f"the snapshot holds a kernel ({old_kver!r})")
+url = os.environ.get("AXIOM_TEST_KERNEL_URL", "")
+if not url:
+    base = "https://archive.archlinux.org/packages/l/linux/"
+    rc, out = g.sh(f"cur=$(pacman -Q linux | cut -d' ' -f2); curl -fsSL {base} | "
+                   "grep -o 'linux-[0-9][^\"<>]*-x86_64\\.pkg\\.tar\\.zst' | sort -uV | grep -v -- \"linux-$cur-\" | tail -1", 120)
+    name = (out or "").strip()
+    url = base + name if name else ""
+g.check(bool(url), f"another kernel release was found ({url})")
+swapped = False
+if url:
+    # curl with retries: pacman gives up on the archive after 10 s. The .sig is needed (LocalFileSigLevel).
+    pkg = "/var/tmp/" + url.rsplit("/", 1)[1]
+    fetch = "curl -fsSL --retry 8 --retry-all-errors --connect-timeout 60"
+    rc, out = g.sh(f"{fetch} -o {shlex.quote(pkg)} {shlex.quote(url)} && "
+                   f"{fetch} -o {shlex.quote(pkg + '.sig')} {shlex.quote(url + '.sig')} && "
+                   f"pacman -U --noconfirm {shlex.quote(pkg)}", 1800)
+    swapped = g.check(rc == 0, f"kernel swapped (rc={rc})")
+    rc, out = g.sh(f"test -d /usr/lib/modules/{old_kver} && echo SAME || echo CHANGED", 20)
+    g.check("CHANGED" in out, "the running root no longer has the snapshot's kernel modules")
+
 # 6. rollback and reboot
 rc, out = g.sh(f"/usr/local/bin/axiom-pkg-rollback {shlex.quote(snap or '0')}; echo RC=$?", 600)
 g.check("RC=0" in out, "rollback to the 'before update' snapshot is accepted")
@@ -145,6 +172,14 @@ if back:
     g.check("GONE" in out, "the file written after the snapshot is gone")
     rc, out = g.sh("cat /etc/axiom-rollback-test", 20)
     g.check("before-update" in out, "the file written before the snapshot is kept")
+if back and swapped:  # without a swapped kernel these would pass without proving anything
+    # 7b. the restored kernel actually boots and can load modules
+    rc, out = g.sh("uname -r", 20)
+    g.check(out.strip() == old_kver, f"the snapshot's kernel is running (got {out.strip()!r}, want {old_kver!r})")
+    rc, out = g.sh("cmp /boot/vmlinuz-linux /usr/lib/modules/$(uname -r)/vmlinuz; echo RC=$?", 30)
+    g.check("RC=0" in out, "/boot holds the restored kernel image")
+    rc, out = g.sh("modprobe dummy && lsmod | grep -q '^dummy'; echo RC=$?", 30)
+    g.check("RC=0" in out, "a kernel module loads after the rollback")
 
 g.kill()
 sys.exit(1 if g.failures else 0)
