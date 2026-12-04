@@ -1,11 +1,9 @@
 /* Axiom marketing site: a pixel masthead with open editorial sections. */
 :root {
   --bg: #101416; --surface: #171d20; --raised: #1e272a; --border: #354146; --hair: #283236;
-  --text: #e5e9e6; --text2: #acb8b9; --cyan: #49dcce; --cyan-dim: #398f88; --accent-rgb: 73,220,206;
-  --logo-light: #c6f7e8; --logo-dark: #244c48;
+  --text: #e5e9e6; --text2: #acb8b9; --cyan: #ffb348; --cyan-dim: #b8712a; --accent-rgb: 255,179,72;
+  --logo-light: #ffc978; --logo-dark: #5c3510;
 }
-html[data-accent="amber"] { --cyan: #f4b565; --cyan-dim: #a0743e; --accent-rgb: 244,181,101; --logo-light: #ffe4bc; --logo-dark: #59452c; }
-html[data-accent="violet"] { --cyan: #b7a6fa; --cyan-dim: #8070b4; --accent-rgb: 183,166,250; --logo-light: #e6dfff; --logo-dark: #423959; }
 ::selection { background: var(--cyan); color: #101416; }
 .nav { background: #0c1113f5; border: 0; backdrop-filter: blur(12px); }
 .nav-inner { min-height: 4rem; max-width: 80rem; }
@@ -206,7 +204,7 @@ html[data-accent="violet"] { --cyan: #b7a6fa; --cyan-dim: #8070b4; --accent-rgb:
 .d-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin: 2rem 0 3rem; }
 .d-chips a { padding: .5rem .9rem; border: 1px solid var(--border); border-radius: 999px; color: var(--text2); text-decoration: none; font-size: .88rem; transition: border-color .2s,color .2s; }
 .d-chips a:hover { border-color: var(--cyan-dim); color: var(--text); } .d-chips .mono { color: var(--cyan); font-size: .7rem; }
-.d-hero-shot { margin: 0; padding: .6rem; border: 1px solid var(--border); background: var(--surface); box-shadow: 0 30px 80px #20d6d214; }
+.d-hero-shot { margin: 0; padding: .6rem; border: 1px solid var(--border); background: var(--surface); box-shadow: 0 30px 80px #ffb34814; }
 .d-hero-shot img { width: 100%; }
 .d-phase { display: grid; grid-template-columns: 15rem 1fr; gap: 3rem; padding-top: 6rem; }
 .d-side { position: sticky; top: 5.5rem; align-self: start; }
@@ -227,7 +225,7 @@ html[data-accent="violet"] { --cyan: #b7a6fa; --cyan-dim: #8070b4; --accent-rgb:
 .a-card { padding: 1.8rem; border: 1px dashed var(--border); background: var(--surface); }
 .a-card > .mono { font-size: .7rem; letter-spacing: .1em; color: var(--text2); } .a-card > .accent { color: var(--cyan); }
 .a-card > p { margin: 1.4rem 0 0; color: var(--text2); font-size: .9rem; }
-.a-own { border: 1px solid var(--cyan-dim); background: #20d6d20d; }
+.a-own { border: 1px solid var(--cyan-dim); background: #ffb3480d; }
 .a-tags { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; margin: 1.2rem 0 0; padding: 0; }
 .a-tags li { padding: .4rem .75rem; border: 1px solid var(--border); background: var(--bg); font-size: .85rem; }
 .a-own dl { margin: 1.2rem 0 0; } .a-own dl > div { padding: .9rem 0; border-top: 1px solid var(--hair); }
@@ -236,7 +234,7 @@ html[data-accent="violet"] { --cyan: #b7a6fa; --cyan-dim: #8070b4; --accent-rgb:
 .a-rules li { padding: 1.6rem; border: 1px solid var(--border); background: var(--surface); transition: border-color .2s; }
 .a-rules li:hover { border-color: var(--cyan-dim); }
 .a-rules h3 { margin: 1.4rem 0 .4rem; font-size: 1.1rem; font-weight: 550; } .a-rules p { margin: 0; color: var(--text2); font-size: .9rem; }
-.a-aim { padding: 3rem 2rem; border: 1px solid var(--cyan-dim); background: #20d6d20d; text-align: center; }
+.a-aim { padding: 3rem 2rem; border: 1px solid var(--cyan-dim); background: #ffb3480d; text-align: center; }
 .a-aim p { max-width: 36rem; margin: .8rem auto 0; font-size: clamp(1.3rem,2.4vw,1.8rem); line-height: 1.35; letter-spacing: -.02em; }
 @media (max-width: 800px) { .a-split, .a-rules { grid-template-columns: 1fr; } }
 
@@ -261,7 +259,7 @@ html[data-accent="violet"] { --cyan: #b7a6fa; --cyan-dim: #8070b4; --accent-rgb:
 .p-limits li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 /* Roadmap page. */
-.r-next { display: grid; grid-template-columns: 1fr 1.4fr; gap: 3rem; align-items: start; padding: 2.2rem; border: 1px solid var(--orange-dim); background: #ff94180a; }
+.r-next { display: grid; grid-template-columns: 1fr 1.4fr; gap: 3rem; align-items: start; padding: 2.2rem; border: 1px solid var(--orange-dim); background: #ffb3480a; }
 .r-pill { display: inline-block; padding: .3rem .6rem; border: 1px solid var(--orange-dim); color: var(--orange); font-size: .62rem; letter-spacing: .08em; }
 .r-next h3 { margin: 1.1rem 0 0; font-size: clamp(1.6rem,2.8vw,2.2rem); line-height: 1.15; }
 .r-next h3 .mono { display: block; margin-bottom: .4rem; color: var(--text2); font-size: .7rem; font-weight: 400; }

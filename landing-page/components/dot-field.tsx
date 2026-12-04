@@ -31,7 +31,7 @@ export function DotField({ still = false }: { still?: boolean }) {
         }
         opacity = Math.max(opacity, wake * .9);
         if (opacity < .02) continue;
-        ctx.fillStyle = `rgba(73,220,206,${opacity})`;
+        ctx.fillStyle = `rgba(255,179,72,${opacity})`;
         const size = wake > .25 ? 12 : 10;
         ctx.fillRect(x + (step - size) / 2, y + (step - size) / 2, size, size);
       }

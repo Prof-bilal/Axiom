@@ -1,7 +1,7 @@
 :root {
   --bg: #070b0d; --surface: #0c1215; --raised: #11191d; --border: #233238; --hair: #182328;
   --text: #edf5f5; --text2: #8ea2a5; --text3: #4e5e62;
-  --cyan: #20d6d2; --cyan-dim: #126e70; --orange: #ff9418; --orange-dim: #804713;
+  --cyan: #ffb348; --cyan-dim: #b8712a; --orange: #ffb348; --orange-dim: #b8712a;
   --sans: "Inter Variable", system-ui, sans-serif; --mono: "JetBrains Mono Variable", ui-monospace, monospace;
 }
 * { box-sizing: border-box; }
@@ -34,7 +34,7 @@ h3 { font-size: 1.05rem; margin: 0 0 .35rem; font-weight: 600; }
 .btn { text-decoration: none; padding: .6rem 1.1rem; border: 1px solid var(--border); border-radius: 4px; font-weight: 550; font-size: .95rem; }
 .btn:hover { border-color: var(--cyan-dim); background: var(--raised); }
 .btn.primary { background: var(--cyan); border-color: var(--cyan); color: #021011; }
-.btn.primary:hover { background: #37f0ea; }
+.btn.primary:hover { background: #ffb348; }
 
 .frame { margin: 0; }
 .frame img { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
@@ -97,7 +97,7 @@ tbody th { font-weight: 500; }
 .nav-status { color: var(--text2); font-size: .65rem; letter-spacing: .1em; }
 .wrap { max-width: 76rem; }
 section.wrap { padding-top: 6rem; }
-.hero { text-align: center; background: radial-gradient(ellipse at 50% 35%, #12302f50, transparent 65%); }
+.hero { text-align: center; background: radial-gradient(ellipse at 50% 35%, #3a200450, transparent 65%); }
 .hero h1 { font-size: clamp(2.65rem, 6.4vw, 5.3rem); line-height: 1.06; font-weight: 550; letter-spacing: -.055em; }
 .hero h1 > span { color: var(--cyan); }
 .hero .lead { margin: auto; max-width: 41rem; font-size: 1.125rem; }
@@ -203,7 +203,7 @@ thead th, .road .n { color: var(--text2); }
 .recovery-list p { margin: .5rem 0 0; color: var(--text2); font-size: .95rem; }
 .ai-panel { background: radial-gradient(ellipse at 0 0,#123a3d,#0d191e 65%); display: grid; grid-template-columns: 1.25fr 1fr; gap: 4rem; padding: 3rem; border: 1px solid #2b4b50; border-radius: 10px; }
 .ai-panel h2 { font-size: clamp(1.8rem,3vw,2.6rem); }
-.ai-panel h2 span { color: #81d9d6; }
+.ai-panel h2 span { color: #ffb348; }
 .ai-panel > div > p:not(.eyebrow) { font-size: .95rem; color: #b4c7cb; margin-top: 1.5rem; }
 .future-tag { display: inline-block; margin: .5rem 0 0 .5rem; padding: .25rem .4rem; color: #ffc17b; border: 1px solid #8a602d; border-radius: 3px; font-size: .55rem; }
 .ai-principles { border-left: 1px solid #315056; padding-left: 2rem; }

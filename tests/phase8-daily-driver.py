@@ -77,8 +77,75 @@ def skip(msg):
     print("SKIP:", msg, flush=True)
 
 
+
+def graphical_checks(out):
+    """Boot a copy of the installed disk, log in at the greeter by keyboard, then check the lock and a screenshot.
+
+    Returns the number of failed checks in this boot (the Guest records them in its own list).
+    """
+    import shutil
+    gdir = os.path.join(out, "graphical")
+    os.makedirs(gdir, exist_ok=True)
+    shutil.copy(DISK, os.path.join(gdir, "disk.qcow2"))
+    shutil.copy(VARS, os.path.join(gdir, "OVMF_VARS.fd"))
+    gg = Guest(None, gdir, mem=2560, smp=2)
+    gg.vars_src = VARS
+    gg.duser = USER
+    gg.extra = ["-nic", "user,model=virtio-net-pci",
+                "-drive", f"file={os.path.join(gdir, 'disk.qcow2')},if=virtio,format=qcow2,cache=unsafe"]
+    # Firmware sometimes stalls at its boot menu before the disk boots (see tests/qemu-boot.sh); retry those.
+    reached = False
+    for attempt in range(1, 4):
+        gg.start()
+        if gg.wait_for("login:", 420):
+            reached = True
+            break
+        print(f"graphical boot attempt {attempt} ended without a login prompt; retrying", flush=True)
+        gg.kill()
+    if not reached:
+        gg.check(False, "graphical boot reached the system")
+        return 1
+    try:
+        time.sleep(60)  # greetd draws the greeter on the DRM console; the serial console has no prompt for it
+        start = len(gg.raw)
+        gg.type(PW, 0.8)
+        gg.key("ret", 2)
+        ok = gg.wait_for("AXIOM_SHELL_READY", 240, start)
+        gg.check(ok, "greeter login starts the Axiom Shell (AXIOM_SHELL_READY)")
+        if not ok:
+            return len(gg.failures)
+        time.sleep(10)
+        rc, out1 = as_user(gg, f"qs ipc call axiom isLocked", 40)
+        gg.check(out1.strip().splitlines()[-1].strip() == "false", "the desktop starts unlocked")
+        as_user(gg, "qs ipc call axiom lock", 30)
+        time.sleep(4)
+        rc, out2 = as_user(gg, "qs ipc call axiom isLocked", 40)
+        gg.check(out2.strip().splitlines()[-1].strip() == "true", "the lock command locks the session")
+        gg.shot("locked")
+        gg.type("not-the-password", 0.6)
+        gg.key("ret", 4)
+        rc, out3 = as_user(gg, "qs ipc call axiom isLocked", 40)
+        gg.check(out3.strip().splitlines()[-1].strip() == "true", "a wrong password keeps the session locked")
+        gg.type(PW, 0.6)
+        gg.key("ret", 5)
+        rc, out4 = as_user(gg, "qs ipc call axiom isLocked", 40)
+        gg.check(out4.strip().splitlines()[-1].strip() == "false", "the right password unlocks the session")
+        as_user(gg, "grim /tmp/axiom-shot.png", 60)
+        rc, sig = as_user(gg, "head -c 4 /tmp/axiom-shot.png | od -An -tx1 | tr -s ' '", 30)
+        gg.check(sig.strip() == "89 50 4e 47", f"a screenshot is taken with grim (PNG signature, got {sig.strip()!r})")
+        gg.shot("unlocked")
+    finally:
+        gg.kill()
+    return len(gg.failures)
+
 g = boot()
-if not g.wait_for("login:", 420):
+for attempt in range(1, 4):  # firmware can stall at its boot menu (see tests/qemu-boot.sh); retry those
+    if g.wait_for("login:", 420):
+        break
+    print(f"boot attempt {attempt} ended without a login prompt; retrying", flush=True)
+    g.kill()
+    g = boot()
+else:
     g.kill()
     sys.exit(3)
 if not serial_root(g):
@@ -142,18 +209,7 @@ g.check(out.strip() == "1", "hypridle locks before sleep (config installed)")
 rc, out = g.sh("grep -c 'hypridle -c /etc/axiom/hypridle.conf' /etc/axiom/hypr/hyprland.lua /etc/axiom/labwc/autostart", 20)
 g.check(all(l.endswith(":1") for l in out.split()), "both compositors start hypridle")
 
-# 7. graphical checks: need the Axiom Shell running in the user's session
-rc, out = as_user(g, "qs ipc call axiom isLocked 2>/dev/null; echo RC=$?", 40)
-if "RC=0" in out and out.strip().splitlines()[0].strip() in ("true", "false"):
-    g.check(out.strip().splitlines()[0].strip() == "false", "the desktop starts unlocked")
-    as_user(g, "qs ipc call axiom lock", 30)
-    time.sleep(3)
-    rc, out = as_user(g, "qs ipc call axiom isLocked", 30)
-    g.check(out.strip().splitlines()[0].strip() == "true", "the lock command locks the session")
-    # wrong password is refused, right password unlocks is checked by the PAM test, not here
-else:
-    skip("idle lock trigger: the Axiom Shell IPC did not answer (no graphical session in this serial run)")
-    skip("screenshot with grim: needs the Wayland session (not reached by this serial run)")
-
+# 7. graphical checks run in their own boot: the greeter logs in, the Axiom Shell starts, then lock and screenshot
 g.kill()
-sys.exit(1 if g.failures else 0)
+gfail = graphical_checks(OUT)
+sys.exit(1 if (g.failures or gfail) else 0)

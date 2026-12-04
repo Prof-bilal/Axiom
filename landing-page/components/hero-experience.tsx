@@ -30,12 +30,12 @@ export function HeroExperience() {
     // Penguin frames (9 grayscale tiles) are sampled onto a finer 12px dot grid and play once per load.
     const FW = 368, FH = 198, FRAMES = 9, FRAME_MS = 450; // slow ~4s intro, then a gentle idle loop
     let sheet: ImageData | null = null, start = 0;
-    const levels = Array.from({ length: 21 }, (_, i) => `rgba(73,220,206,${i / 20})`); // avoids a string per dot per frame
+    const levels = Array.from({ length: 21 }, (_, i) => `rgba(255,179,72,${i / 20})`); // avoids a string per dot per frame
     const lum = (f: number, sx: number, sy: number) =>
       sx < 0 || sy < 0 || sx >= FW || sy >= FH ? 0 : sheet!.data[((sy | 0) * sheet!.width + f * FW + (sx | 0)) * 4];
     // Big pixel wordmark drawn on the canvas inside the placeholder's box; the pointer lifts and pushes nearby cells.
     const born = performance.now();
-    let colors = { light: "#c6f7e8", cyan: "#20d6d2", dim: "#126e70", dark: "#244c48" };
+    let colors = { light: "#ffc978", cyan: "#ffb348", dim: "#b8712a", dark: "#5c3510" };
     const readColors = () => {
       const cs = getComputedStyle(document.documentElement);
       const get = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
@@ -122,7 +122,7 @@ export function HeroExperience() {
       }
     };
     // Agent icons drift across the whole hero; positions are normalised so resizes keep them in place.
-    const tint: Record<AgentClass, string> = { OBSERVE: "#49dcce", NORMAL: "#c6f7e8", SENSITIVE: "#ff9418", CORE: "#edf5f5" };
+    const tint: Record<AgentClass, string> = { OBSERVE: "#ffb348", NORMAL: "#ffc978", SENSITIVE: "#ffb348", CORE: "#edf5f5" };
     const drift = agentIcons.map((_, i) => {
       const r = (k: number) => { const v = Math.sin((i + 1) * 91.7 + k * 17.3) * 43758.5453; return v - Math.floor(v); };
       const angle = r(1) * Math.PI * 2, speed = 6 + r(2) * 8;
@@ -156,7 +156,7 @@ export function HeroExperience() {
         const blinkOn = time !== 0 && Math.floor((time + a.phase * 1000) / a.blink) % 3 === 0;
         icon.rows.forEach((row, y) => [...row].forEach((on, x) => {
           if (on === "0") return;
-          ctx.fillStyle = on === "2" && !blinkOn ? (icon.cls === "CORE" ? "#20d6d2" : "#ffffff") : tint[icon.cls]; // accent pixel blinks out now and then
+          ctx.fillStyle = on === "2" && !blinkOn ? (icon.cls === "CORE" ? "#ffb348" : "#ffffff") : tint[icon.cls]; // accent pixel blinks out now and then
           ctx.fillRect(cx + (x - 4) * size, cy + (y - 4) * size, size * .86, size * .86);
         }));
       });
@@ -278,8 +278,8 @@ export function HeroExperience() {
       <Link className="hero-announcement mono" href="/roadmap/">A new Linux workspace is taking shape <span aria-hidden>→</span></Link>
       <div className="pixel-sign" ref={sign} aria-hidden="true" />
       
-      <h1 id="hero-title">A thoughtful Linux desktop. A space of your own.</h1>
-      <p className="signal-lead">Made for developers and curious minds.<br className="wide-only" /> Bring your tools, find your focus, make something great.</p>
+      <h1 id="hero-title">A Linux desktop that gets out of your way.</h1>
+      <p className="signal-lead">Your computer should feel like yours. Axiom is an early Linux desktop for developers and makers: a clean shell, real apps for files and settings, and a guided installer, all verified in QEMU. It&apos;s an experiment and a personal project, so expect rough edges and clear notes about what isn&apos;t finished yet.</p>
       <div className="cta"><Link className="btn primary" href="/desktop/">Meet your desktop <span aria-hidden>↗</span></Link><a className="btn" href="#introduction">Take a first look <span aria-hidden>↓</span></a></div>
       <p className="signal-note">In development. Something worth looking forward to.</p>
     </div>
