@@ -1,9 +1,9 @@
-# Axiom session: start the Axiom Shell (supervised) once labwc is running.
-# labwc runs this file with sh. The supervisor stops by itself when the
-# session ends (AXIOM_SESSION_PID, exported by axiom-session).
+# Axiom fallback session (ADR-016, ADR-042): start the lean shell
+# (swaybg + mako + polkit-gnome + supervised waybar) once labwc is running.
 /usr/local/bin/axiom-shell >/dev/null 2>&1 &
-# Admin password prompts (pkexec) need an authentication agent in the session.
-/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &
-# Idle lock and lock before suspend; automount removable media.
+# Idle lock and lock before suspend (swaylock via hypridle).
 hypridle -c /etc/axiom/hypridle.conf >/dev/null 2>&1 &
-udiskie --no-tray >/dev/null 2>&1 &
+# Removable media automount is opt-in (~/.config/axiom/automount or AXIOM_AUTOMOUNT=1).
+if [ "${AXIOM_AUTOMOUNT:-0}" = 1 ] || [ -f "$HOME/.config/axiom/automount" ]; then
+  udiskie --no-tray >/dev/null 2>&1 &
+fi

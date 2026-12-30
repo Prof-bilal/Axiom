@@ -59,10 +59,13 @@ BASE_PACKAGES = [
     "npm", "python-pipx", "fuse2",
     # Daily driver (Phase 8): idle lock, firewall (ADR-040), printing, removable media, viewers.
     "hypridle", "ufw", "cups", "cups-pdf", "cups-pk-helper", "system-config-printer", "avahi",
+    # Lean desktop shell (ADR-042); quickshell above is kept only for on-demand QML apps (0 MB idle).
+    "waybar", "fuzzel", "mako", "swaybg", "swaylock", "slurp",
     "udisks2", "udiskie", "gvfs-mtp", "imv", "mpv", "zathura", "zathura-pdf-mupdf",
 ]
-SERVICES = ["NetworkManager", "bluetooth", "power-profiles-daemon", "systemd-timesyncd", "qemu-guest-agent",
-            "ufw", "cups.socket", "avahi-daemon"]
+# ADR-042: cups.socket is socket-activated (0 MB idle); avahi-daemon, fcitx5, and docker.socket are opt-in
+# (enable docker.socket rather than docker.service if Docker is installed). No browser prewarm.
+SERVICES = ["NetworkManager", "bluetooth", "power-profiles-daemon", "systemd-timesyncd", "ufw", "cups.socket"]
 
 # Snapshots for updates and rollback (ADR-033). Inside the installer's chroot /.snapshots is busy,
 # so the setup is a one-time service that runs on the first boot of the installed system, when
@@ -116,7 +119,7 @@ OVERLAY = [
     "/usr/local/bin/axiom-provision", "/usr/share/plymouth/themes/axiom",
     "/etc/systemd/system/power-profiles-daemon.service.d",
     "/usr/local/bin/axiom-app", "/usr/local/bin/axiom-greeting", "/usr/local/bin/axiom-session",
-    "/usr/local/bin/axiom-shell", "/usr/local/bin/axiom-terminal", "/usr/local/share/axiom",
+    "/usr/local/bin/axiom-shell", "/usr/local/bin/axiom-power-menu", "/usr/local/bin/axiom-terminal", "/usr/local/share/axiom",
     "/usr/local/bin/axiom-pkgd", "/usr/local/bin/axiom-pkg-update", "/usr/local/bin/axiom-pkg-rollback", "/usr/local/bin/axiom-boot-sync",
     "/usr/share/axiom/keys", "/usr/local/share/applications", "/usr/share/icons/axiom-cursors", "/usr/share/icons/default", "/usr/share/icons/hicolor/256x256/apps",
     "/usr/share/icons/hicolor/scalable", "/usr/local/share/themes",
