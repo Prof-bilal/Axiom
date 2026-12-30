@@ -1,29 +1,53 @@
 #!/bin/sh
-# Supervise the Axiom Shell so a shell crash does not end the session.
-# The shell is a single Quickshell process hosting every surface (see
-# docs/research/phase3/features/session-startup.md for the failure model).
+# Start and supervise Axiom's lean Wayland desktop stack (ADR-042):
+#   swaybg (solid background) + mako (notifications) + polkit-gnome + waybar.
+# Replaces the always-running Quickshell desktop shell; on-demand QML apps
+# (Hub, Installer, Settings, Files) still launch via axiom-app when opened.
 
-SHELL_DIR=/usr/local/share/axiom/shell
+set -u
 
-# AXIOM_SESSION_PID (exported by axiom-session) is the dbus-run-session
-# process, which lives exactly as long as the compositor. When it is gone
-# (compositor crash or session end) there is nothing left to serve; without
-# this check an orphaned supervisor would restart the shell forever. ($PPID
-# is not usable: the compositor's autostart/exec detaches the process.) Unset in development runs.
+children=""
+cleanup() {
+  for pid in $children; do
+    kill "$pid" 2>/dev/null || true
+  done
+}
+trap cleanup EXIT HUP INT TERM
+
+# Solid dark background (~3-5 MB vs Qt6/QML wallpaper buffer); works on Hyprland and labwc.
+if command -v swaybg >/dev/null 2>&1; then
+  swaybg -c "#111518" >/dev/null 2>&1 &
+  children="$children $!"
+fi
+
+# Lightweight Wayland notification daemon.
+if command -v mako >/dev/null 2>&1; then
+  mako -c /etc/axiom/mako/config >/dev/null 2>&1 &
+  children="$children $!"
+fi
+
+# Polkit authentication agent for pkexec prompts (axiom-pkgd, installer).
+if [ -x /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 ]; then
+  if ! pgrep -u "$(id -u)" -x polkit-gnome-authentication-agent-1 >/dev/null 2>&1; then
+    /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &
+    children="$children $!"
+  fi
+fi
+
+# Supervise waybar until the session ends (AXIOM_SESSION_PID exported by axiom-session).
 fails=0
 while :; do
-  if [ -n "$AXIOM_SESSION_PID" ] && ! kill -0 "$AXIOM_SESSION_PID" 2>/dev/null; then
+  if [ -n "${AXIOM_SESSION_PID:-}" ] && ! kill -0 "$AXIOM_SESSION_PID" 2>/dev/null; then
     echo "axiom-shell: session (pid $AXIOM_SESSION_PID) has ended; exiting" >&2
     exit 0
   fi
-  quickshell -p "$SHELL_DIR"
+  waybar -c /etc/axiom/waybar/config.jsonc -s /etc/axiom/waybar/style.css
   rc=$?
   if [ "$rc" -eq 0 ]; then
     exit 0
   fi
   fails=$((fails + 1))
-  echo "axiom-shell: shell exited with status $rc (restart $fails)" >&2
-  # Back off if the shell keeps crashing, so we do not spin the CPU.
+  echo "axiom-shell: waybar exited with status $rc (restart $fails)" >&2
   if [ "$fails" -ge 5 ]; then
     sleep 5
   else

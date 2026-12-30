@@ -212,3 +212,13 @@ mpv
 zathura
 zathura-pdf-mupdf
 ufw
+
+# --- Lean desktop shell (ADR-042): waybar + fuzzel + mako + swaybg + swaylock + slurp ---
+# Replaces always-running Quickshell desktop shell; quickshell above remains installed only for
+# on-demand QML apps (Hub, Installer, Settings, Files) and greeter (0 MB idle).
+waybar
+fuzzel
+mako
+swaybg
+swaylock
+slurp

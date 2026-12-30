@@ -405,3 +405,7 @@ Launcher, usage panel, skills and local models for 0.1; no auto-approve flags, n
 ## ADR-041: Desktop keyring (proposed)
 
 `gnome-keyring` unlocked at login via PAM. Full record: [decisions/041-keyring.md](decisions/041-keyring.md).
+
+## ADR-042: Replace always-running Quickshell desktop shell with Waybar, Fuzzel, Mako, and Swaybg (accepted)
+
+Replaces the always-running Quickshell desktop shell with `waybar`, `fuzzel`, `mako`, `swaybg`, and `swaylock`, applies a lean Hyprland config (no animations/blur/shadows/rounding, `vfr = true`, `cursor.sync_gsettings_theme = false`, opt-in Xwayland), and makes `avahi-daemon`, `fcitx5`, and `udiskie` opt-in while keeping on-demand QML apps (`axiom-app`) and `axiom-pkgd` at 0 MB idle. Full record: [decisions/042-lean-shell-waybar-fuzzel-mako.md](decisions/042-lean-shell-waybar-fuzzel-mako.md).

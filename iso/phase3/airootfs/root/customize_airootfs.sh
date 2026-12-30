@@ -23,7 +23,7 @@ glib-compile-schemas /usr/share/glib-2.0/schemas
 gtk-update-icon-cache -q -f -t /usr/share/icons/hicolor
 
 # Session entry points are executable.
-chmod 0755 /usr/local/bin/axiom-session /usr/local/bin/axiom-shell /usr/local/bin/axiom-greeting /usr/local/bin/axiom-terminal
+chmod 0755 /usr/local/bin/axiom-session /usr/local/bin/axiom-shell /usr/local/bin/axiom-power-menu /usr/local/bin/axiom-greeting /usr/local/bin/axiom-terminal
 
 # OS identity. /etc/os-release takes precedence over /usr/lib/os-release
 # (os-release(5)); Axiom keeps ID_LIKE=arch so Arch-aware tools still work.
@@ -45,7 +45,8 @@ install -m 0644 /etc/axiom/zshrc /home/axiom/.zshrc
 # Home ownership (useradd -m copies /etc/skel, including .zprofile).
 chown -R 1000:1000 /home/axiom
 
-# Services used by the session.
+# Services used by the session (no browser prewarm, no avahi/fcitx5 by default;
+# cups and docker use socket activation when installed).
 systemctl enable NetworkManager.service
 systemctl enable systemd-timesyncd.service || true
 
