@@ -7,7 +7,7 @@
 -- Keybinds mirror /etc/axiom/labwc/rc.xml (fallback compositor).
 
 local launcher = "fuzzel --config /etc/axiom/fuzzel/fuzzel.ini"
-local screenshot = "sh -c 'mkdir -p "$HOME/Pictures" && f="$HOME/Pictures/screenshot-$(date +%Y%m%d-%H%M%S).png" && grim -g "$(slurp)" "$f" && wl-copy < "$f" && notify-send "Screenshot saved" "$f"'"
+local screenshot = [[sh -c 'mkdir -p "$HOME/Pictures" && f="$HOME/Pictures/screenshot-$(date +%Y%m%d-%H%M%S).png" && grim -g "$(slurp)" "$f" && wl-copy < "$f" && notify-send "Screenshot saved" "$f"']]
 
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 
@@ -17,7 +17,7 @@ hl.on("hyprland.start", function()
     -- Idle lock and lock before suspend (swaylock via hypridle).
     hl.exec_cmd("hypridle -c /etc/axiom/hypridle.conf >/dev/null 2>&1")
     -- Removable media automount is opt-in (enable with ~/.config/axiom/automount or AXIOM_AUTOMOUNT=1).
-    hl.exec_cmd("sh -c 'if [ "${AXIOM_AUTOMOUNT:-0}" = 1 ] || [ -f "$HOME/.config/axiom/automount" ]; then exec udiskie --no-tray >/dev/null 2>&1; fi'")
+    hl.exec_cmd([[sh -c 'if [ "${AXIOM_AUTOMOUNT:-0}" = 1 ] || [ -f "$HOME/.config/axiom/automount" ]; then exec udiskie --no-tray >/dev/null 2>&1; fi']])
 end)
 
 hl.config({

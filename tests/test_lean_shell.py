@@ -2,6 +2,8 @@
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import unittest
 import xml.etree.ElementTree as ET
@@ -58,6 +60,18 @@ class LeanShellTests(unittest.TestCase):
         self.assertIn('os.getenv("AXIOM_XWAYLAND") == "1"', lua)
         self.assertIn("fuzzel --config /etc/axiom/fuzzel/fuzzel.ini", lua)
         self.assertIn("makoctl", lua)
+
+    def test_hyprland_lua_loads(self):
+        # Hyprland 0.56 loads this file as Lua. Shell commands that embed double
+        # quotes must be long strings, or the compositor cannot start.
+        lua_bin = shutil.which("lua5.4") or shutil.which("lua") or shutil.which("lua5.3")
+        if not lua_bin:
+            self.skipTest("lua interpreter not installed")
+        path = os.path.join(ROOTFS, "etc/axiom/hypr/hyprland.lua")
+        subprocess.run(
+            [lua_bin, "-e", "assert(loadfile(%r))" % path],
+            check=True,
+        )
 
     def test_labwc_rc_xml_valid_and_has_no_qs_ipc(self):
         raw = read("etc/axiom/labwc/rc.xml")
