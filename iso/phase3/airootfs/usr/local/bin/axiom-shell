@@ -1,8 +1,14 @@
 #!/bin/sh
-# Start and supervise Axiom's lean Wayland desktop stack (ADR-042):
+# Start and supervise Axiom's lean Wayland desktop stack (ADR-042, ADR-043):
 #   swaybg (solid background) + mako (notifications) + polkit-gnome + waybar.
 # Replaces the always-running Quickshell desktop shell; on-demand QML apps
 # (Hub, Installer, Settings, Files) still launch via axiom-app when opened.
+#
+# Idle GTK3 daemons (polkit-gnome, waybar) run with GIO_USE_VFS=local,
+# GTK_USE_PORTAL=0, and an isolated session bus address so they never
+# D-Bus-activate gvfsd, gvfsd-fuse, or xdg-desktop-portal at idle.
+# mako keeps the real session bus for org.freedesktop.Notifications, and
+# polkit-gnome talks to polkitd over the system D-Bus.
 
 set -u
 
@@ -14,22 +20,23 @@ cleanup() {
 }
 trap cleanup EXIT HUP INT TERM
 
-# Solid dark background (~3-5 MB vs Qt6/QML wallpaper buffer); works on Hyprland and labwc.
+# Solid dark background (~1-2 MB vs Qt6/QML wallpaper buffer); works on Hyprland and labwc.
 if command -v swaybg >/dev/null 2>&1; then
   swaybg -c "#111518" >/dev/null 2>&1 &
   children="$children $!"
 fi
 
-# Lightweight Wayland notification daemon.
+# Lightweight Wayland notification daemon (uses session D-Bus).
 if command -v mako >/dev/null 2>&1; then
   mako -c /etc/axiom/mako/config >/dev/null 2>&1 &
   children="$children $!"
 fi
 
-# Polkit authentication agent for pkexec prompts (axiom-pkgd, installer).
+# Polkit authentication agent for pkexec prompts (system D-Bus + Wayland only).
 if [ -x /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 ]; then
   if ! pgrep -u "$(id -u)" -x polkit-gnome-authentication-agent-1 >/dev/null 2>&1; then
-    /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &
+    GIO_USE_VFS=local GTK_USE_PORTAL=0 DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null \
+      /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &
     children="$children $!"
   fi
 fi
@@ -41,7 +48,8 @@ while :; do
     echo "axiom-shell: session (pid $AXIOM_SESSION_PID) has ended; exiting" >&2
     exit 0
   fi
-  waybar -c /etc/axiom/waybar/config.jsonc -s /etc/axiom/waybar/style.css
+  GIO_USE_VFS=local GTK_USE_PORTAL=0 DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null \
+    waybar -c /etc/axiom/waybar/config.jsonc -s /etc/axiom/waybar/style.css
   rc=$?
   if [ "$rc" -eq 0 ]; then
     exit 0

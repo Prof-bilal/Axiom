@@ -23,7 +23,7 @@ glib-compile-schemas /usr/share/glib-2.0/schemas
 gtk-update-icon-cache -q -f -t /usr/share/icons/hicolor
 
 # Session entry points are executable.
-chmod 0755 /usr/local/bin/axiom-session /usr/local/bin/axiom-shell /usr/local/bin/axiom-power-menu /usr/local/bin/axiom-greeting /usr/local/bin/axiom-terminal
+chmod 0755 /usr/local/bin/axiom-session /usr/local/bin/axiom-shell /usr/local/bin/axiom-power-menu /usr/local/bin/axiom-volume /usr/local/bin/axiom-greeting /usr/local/bin/axiom-terminal
 
 # OS identity. /etc/os-release takes precedence over /usr/lib/os-release
 # (os-release(5)); Axiom keeps ID_LIKE=arch so Arch-aware tools still work.
@@ -49,6 +49,9 @@ chown -R 1000:1000 /home/axiom
 # cups and docker use socket activation when installed).
 systemctl enable NetworkManager.service
 systemctl enable systemd-timesyncd.service || true
+# Socket-activate PipeWire/WirePlumber so audio stays at 0 MB idle (ADR-043).
+systemctl --global disable pipewire.service pipewire-pulse.service || true
+systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service || true
 
 # The build injects a build-host GPGDir into the profile pacman.conf; the guest
 # must not carry a build-time path. Drop it so pacman uses the packaged keyring.
