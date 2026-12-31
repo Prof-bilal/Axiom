@@ -1,9 +1,9 @@
-# Axiom fallback session (ADR-016, ADR-042, ADR-043): export Wayland env to
-# systemd --user for on-demand portals, then start the lean shell.
+# Axiom fallback session (ADR-016, ADR-042, ADR-043, ADR-044): export Wayland env to
+# systemd --user for on-demand portals, then start the lean shell and swayidle.
 dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP >/dev/null 2>&1 &
 /usr/local/bin/axiom-shell >/dev/null 2>&1 &
-# Idle lock and lock before suspend (swaylock via hypridle).
-hypridle -c /etc/axiom/hypridle.conf >/dev/null 2>&1 &
+# Idle lock and lock before suspend (swaylock via swayidle).
+swayidle -w timeout 300 'swaylock -f -c 111518' before-sleep 'swaylock -f -c 111518' >/dev/null 2>&1 &
 # Removable media automount is opt-in (~/.config/axiom/automount or AXIOM_AUTOMOUNT=1).
 if [ "${AXIOM_AUTOMOUNT:-0}" = 1 ] || [ -f "$HOME/.config/axiom/automount" ]; then
   udiskie --no-tray >/dev/null 2>&1 &

@@ -1,14 +1,9 @@
 #!/bin/sh
-# Start and supervise Axiom's lean Wayland desktop stack (ADR-042, ADR-043):
-#   swaybg (solid background) + mako (notifications) + polkit-gnome + waybar.
-# Replaces the always-running Quickshell desktop shell; on-demand QML apps
-# (Hub, Installer, Settings, Files) still launch via axiom-app when opened.
-#
-# Idle GTK3 daemons (polkit-gnome, waybar) run with GIO_USE_VFS=local,
-# GTK_USE_PORTAL=0, and an isolated session bus address so they never
-# D-Bus-activate gvfsd, gvfsd-fuse, or xdg-desktop-portal at idle.
-# mako keeps the real session bus for org.freedesktop.Notifications, and
-# polkit-gnome talks to polkitd over the system D-Bus.
+# Start and supervise Axiom's lean Wayland desktop stack (ADR-042, ADR-043, ADR-044):
+#   mako (notifications) + optional swaybg (on non-Sway compositors).
+# Sway renders its solid background and swaybar natively with zero GTK3 resident at idle.
+# Polkit authentication prompts are handled on demand by /usr/local/bin/pkexec (0 MB idle);
+# set AXIOM_POLKIT_RESIDENT=1 or create ~/.config/axiom/polkit-resident to keep polkit-gnome resident.
 
 set -u
 
@@ -20,42 +15,37 @@ cleanup() {
 }
 trap cleanup EXIT HUP INT TERM
 
-# Solid dark background (~1-2 MB vs Qt6/QML wallpaper buffer); works on Hyprland and labwc.
-if command -v swaybg >/dev/null 2>&1; then
+# Sway renders solid backgrounds natively; swaybg is only needed on fallback compositors (labwc/Hyprland).
+if [ "${AXIOM_COMPOSITOR:-sway}" != "sway" ] && command -v swaybg >/dev/null 2>&1; then
   swaybg -c "#111518" >/dev/null 2>&1 &
   children="$children $!"
 fi
 
-# Lightweight Wayland notification daemon (uses session D-Bus).
-if command -v mako >/dev/null 2>&1; then
-  mako -c /etc/axiom/mako/config >/dev/null 2>&1 &
-  children="$children $!"
-fi
-
-# Polkit authentication agent for pkexec prompts (system D-Bus + Wayland only).
-if [ -x /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 ]; then
-  if ! pgrep -u "$(id -u)" -x polkit-gnome-authentication-agent-1 >/dev/null 2>&1; then
-    GIO_USE_VFS=local GTK_USE_PORTAL=0 DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null \
-      /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &
-    children="$children $!"
+# Opt-in resident polkit agent (off by default to keep GTK3 out of idle RAM; ADR-044).
+if [ "${AXIOM_POLKIT_RESIDENT:-0}" = 1 ] || [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/axiom/polkit-resident" ]; then
+  if [ -x /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 ]; then
+    if ! pgrep -u "$(id -u)" -x polkit-gnome-authentication-agent-1 >/dev/null 2>&1; then
+      GIO_USE_VFS=local GTK_USE_PORTAL=0 DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null \
+        /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &
+      children="$children $!"
+    fi
   fi
 fi
 
-# Supervise waybar until the session ends (AXIOM_SESSION_PID exported by axiom-session).
+# Supervise mako (lightweight Wayland notification daemon using session D-Bus) until the session ends.
 fails=0
 while :; do
   if [ -n "${AXIOM_SESSION_PID:-}" ] && ! kill -0 "$AXIOM_SESSION_PID" 2>/dev/null; then
     echo "axiom-shell: session (pid $AXIOM_SESSION_PID) has ended; exiting" >&2
     exit 0
   fi
-  GIO_USE_VFS=local GTK_USE_PORTAL=0 DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null \
-    waybar -c /etc/axiom/waybar/config.jsonc -s /etc/axiom/waybar/style.css
+  mako -c /etc/axiom/mako/config
   rc=$?
   if [ "$rc" -eq 0 ]; then
     exit 0
   fi
   fails=$((fails + 1))
-  echo "axiom-shell: waybar exited with status $rc (restart $fails)" >&2
+  echo "axiom-shell: mako exited with status $rc (restart $fails)" >&2
   if [ "$fails" -ge 5 ]; then
     sleep 5
   else

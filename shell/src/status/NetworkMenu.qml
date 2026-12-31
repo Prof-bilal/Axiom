@@ -36,7 +36,7 @@ MenuSurface {
     StatusRow {
         visible: !SystemService.networkAvailable
         title: "Network service not running"
-        subtitle: "NetworkManager is not available."
+        subtitle: "Use axiom-wifi or iwctl in terminal."
     }
 
     MenuSeparator { visible: SystemService.networkAvailable && SystemService.wifiEnabled; caption: "Networks" }

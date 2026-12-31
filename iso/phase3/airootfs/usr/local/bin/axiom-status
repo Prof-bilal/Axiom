@@ -1,0 +1,74 @@
+#!/bin/sh
+# Event-driven / 60s-max status command for swaybar (ADR-044).
+# Zero GTK3, zero fast polling, keeps PipeWire parked at 0 MB idle.
+# Send SIGUSR1 (pkill -USR1 -f axiom-status) for immediate refresh on volume change.
+
+set -u
+
+trap 'true' USR1
+trap 'exit 0' HUP INT TERM
+
+net_status() {
+  for p in /sys/class/net/*; do
+    dev=${p##*/}
+    [ "$dev" = "lo" ] && continue
+    [ -r "$p/operstate" ] || continue
+    read -r st < "$p/operstate" 2>/dev/null || continue
+    if [ "$st" = "up" ]; then
+      if [ -d "$p/wireless" ]; then
+        printf 'NET wlan'
+      else
+        printf 'NET eth'
+      fi
+      return
+    fi
+  done
+  printf 'NET off'
+}
+
+vol_status() {
+  if ! pgrep -u "$(id -u)" -x pipewire >/dev/null 2>&1; then
+    printf 'VOL --'
+    return
+  fi
+  out=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null) || {
+    printf 'VOL --'
+    return
+  }
+  case "$out" in
+    *MUTED*) printf 'VOL MUTE' ;;
+    *)
+      pct=$(printf '%s\n' "$out" | awk '{ printf "%d", ($2 * 100 + 0.5) }')
+      printf 'VOL %s%%' "$pct"
+      ;;
+  esac
+}
+
+bat_status() {
+  for b in /sys/class/power_supply/BAT*; do
+    [ -r "$b/capacity" ] || continue
+    read -r cap < "$b/capacity" 2>/dev/null || continue
+    read -r st < "$b/status" 2>/dev/null || st=""
+    case "$st" in
+      Charging) printf 'BAT %s%%+' "$cap" ;;
+      *) printf 'BAT %s%%' "$cap" ;;
+    esac
+    return
+  done
+}
+
+while :; do
+  net=$(net_status)
+  vol=$(vol_status)
+  bat=$(bat_status)
+  clk=$(date '+%a %b %d %H:%M')
+  if [ -n "$bat" ]; then
+    printf '%s  |  %s  |  %s  |  %s\n' "$net" "$vol" "$bat" "$clk"
+  else
+    printf '%s  |  %s  |  %s\n' "$net" "$vol" "$clk"
+  fi
+  sleep 60 &
+  sleep_pid=$!
+  wait "$sleep_pid" 2>/dev/null || true
+  kill "$sleep_pid" 2>/dev/null || true
+done
