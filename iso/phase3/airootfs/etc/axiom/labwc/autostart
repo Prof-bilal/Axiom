@@ -4,3 +4,6 @@
 /usr/local/bin/axiom-shell >/dev/null 2>&1 &
 # Admin password prompts (pkexec) need an authentication agent in the session.
 /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &
+# Idle lock and lock before suspend; automount removable media.
+hypridle -c /etc/axiom/hypridle.conf >/dev/null 2>&1 &
+udiskie --no-tray >/dev/null 2>&1 &

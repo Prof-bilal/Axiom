@@ -60,6 +60,14 @@ release blocker like all of `branding/`.
 | ModelCheck | `Prof-bilal/ModelChecker` | `main` `eddcf746` | **No LICENSE file**; `cli/package.json` declares MIT — must be fixed before shipping |
 | Morphix | `Prof-bilal/Morphix` | `main` `1ee76d11` | MIT OR Apache-2.0 |
 
+## Omarchy (harvested components, ADR-037)
+
+| Project | Source | Pinned | License |
+| --- | --- | --- | --- |
+| Omarchy | `omacom/omarchy` via `Prof-bilal/Axiom-omarchy` | `2ebf597` (4.0.0.alpha) | MIT, Copyright (c) David Heinemeier Hansson |
+
+Files adapted from Omarchy carry an origin comment. The MIT license text and copyright notice must ship with them.
+
 ## Unresolved asset provenance (RESEARCH)
 
 Any upstream desktop's bundled artwork, fonts, icons, sounds and palettes may

@@ -197,3 +197,19 @@ fuse2
 distrobox
 podman
 archlinux-appstream-data
+
+# --- Daily driver (Phase 8): idle lock, printing, removable media, viewers. Keep in step with BASE_PACKAGES ---
+hypridle
+cups
+cups-pdf
+cups-pk-helper
+system-config-printer
+avahi
+udisks2
+udiskie
+gvfs-mtp
+imv
+mpv
+zathura
+zathura-pdf-mupdf
+ufw
