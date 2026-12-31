@@ -118,7 +118,7 @@ Keep the programmer-first direction above: no animations, low idle memory, keybo
 - **Broker API:** A user service that agents reach only through a socket or the proxy. Requests are typed: fs.read/write outside the project, net.connect(host), secret.use(name) which injects a credential into an outbound request without revealing it, ssh.exec(host, command), pkg.install through axiom-pkgd, and snapshot.create. Every request gets allow, deny or ask, and is written to the audit log with the agent, project and session.
 - **Policy file:** One readable file per project, for example `.axiom/policy.toml`: `[files] write = ['.'], deny_read = ['.env', '~/.ssh']; [network] allow = ['registry.npmjs.org', 'api.anthropic.com']; [secrets] anthropic = 'keyring:anthropic'; [ssh] hosts = ['staging'], prod = 'deny'; [commands] ask = ['git push', 'rm -r']`. System defaults live in /etc/axiom/agent-policy.toml; a project can tighten but not loosen them.
 - **UX:** A bar indicator shows running sandboxed agents. Approval prompts appear in the Quickshell bar with agent, project, the exact request and choices: once, this session, always for this project, deny. A kill switch keybinding stops one agent or all agents and their child processes. A session view lists what each agent did and changed.
-- **Integration:** axiom-pkgd stays the only privileged path, so agents cannot install system packages directly. Snapshots are taken before agent sessions that write, as Shadowfetch does per session. ADR-023 supplies typed proposals, policy, one-use grants and audit. ADR-039 currently says agents run in the user's normal shell with their own prompts; the sandbox-by-default goal needs that ADR revised. Warden, evaluated in SANDBOXING.md, uses bubblewrap and an egress proxy but has no seccomp or Landlock and its bypass tests are marked NOT RUN.
+- **Integration:** axiom-pkgd stays the only privileged path, so agents cannot install system packages directly. Snapshots are taken before agent sessions that write, as Shadowfetch does per session. ADR-023 supplies typed proposals, policy, one-use grants and audit. ADR-047 currently says agents run in the user's normal shell with their own prompts; the sandbox-by-default goal needs that ADR revised. Warden, evaluated in SANDBOXING.md, uses bubblewrap and an egress proxy but has no seccomp or Landlock and its bypass tests are marked NOT RUN.
 - **Launching:** Agents installed from the Developer Hub get wrapper launchers (claude, codex and others) that start them inside the sandbox. Running an agent outside it is possible but explicit and shown in the bar.
 - **MVP vs later:** MVP: Tier 1 sandbox for shell commands and agents, hidden secrets, network allowlist through the proxy, per-project policy file, bar approvals, kill switch, audit log. Later: secret injection, SSH brokering to servers, microVM tier, agent-proposed deploys, engagement scope rules.
 - **Novelty:** Sandboxing agents in a distro exists (Shadowfetch). Per-agent sandboxes exist (Claude Code, Codex, Cursor, nono). Credential proxies exist (Infisical Agent Vault). Not found: one OS broker shared by all agents that also mediates SSH and server access and engagement scope, with OS-level approvals and audit.
@@ -167,7 +167,7 @@ Keep the programmer-first direction above: no animations, low idle memory, keybo
 | 6 | Engagement workspaces with logging and scope guard | Security and hacking productivity, reusing the sandbox. | M |
 
 - **Phase 1: lean base and hosts:** Turn animations and shadows off, trim rescue tools and live-only VS Code, measure idle memory. Build Axiom Hosts with tmux attach and the Tunnel board. Ship mosh.
-- **Phase 2: sandbox and broker MVP:** Tier 1 sandbox, broker with file, network and command policy, per-project policy file, bar approvals, kill switch, audit log, Hub wrappers for agents. Revise ADR-039.
+- **Phase 2: sandbox and broker MVP:** Tier 1 sandbox, broker with file, network and command policy, per-project policy file, bar approvals, kill switch, audit log, Hub wrappers for agents. Revise ADR-047.
 - **Phase 3: hosting and engagements:** VPS creation and deploy from Hosts, secret injection and SSH brokering, engagement workspaces with logging and scope guard, microVM tier later.
 
 #### What to cut to stay lean
@@ -314,7 +314,7 @@ Close behind: VPS bootstrap (fresh server to hardened, dotfiles and tools instal
 | What it does | Agents never read private keys or .env files. To run something on a server, an agent asks the broker, which checks per-host policy (read-only on prod, allowed commands), runs it, and logs it. Secrets are injected into a process environment instead of being readable files. |
 | Pain and evidence | A key given to an agent is 'a bearer credential you can't take back' ([https://www.reddit.com/r/AI_Agents/comments/1vtndfy/gave_my_coding_agents_ssh_access_to_real_servers/](https://www.reddit.com/r/AI_Agents/comments/1vtndfy/gave_my_coding_agents_ssh_access_to_real_servers/)); an agent ran cat .env through bash despite a Read deny ([https://www.reddit.com/r/BuildWithClaude/comments/1y4p3wi/built_neversecret_to_never_let_claude_code_see_a/](https://www.reddit.com/r/BuildWithClaude/comments/1y4p3wi/built_neversecret_to_never_let_claude_code_see_a/)). |
 | Novelty | Standalone or proposed: Termalin proposal, Teleport, Tailscale SSH, never-secret. Not found as a distro feature. |
-| Fit with Axiom | ADR-023 broker design (recompute authority on every call), the reserved secretRef type, and ADR-039 (no auto-approve, no root for agents) are the right base. Needs the Phase 11 broker, so it comes after the AI layer exists. |
+| Fit with Axiom | ADR-023 broker design (recompute authority on every call), the reserved secretRef type, and ADR-047 (no auto-approve, no root for agents) are the right base. Needs the Phase 11 broker, so it comes after the AI layer exists. |
 | Effort and defensibility | M-L. Strongest long-term moat: it combines remote work with Axiom's safety model. |
 
 ### 6. Fleet view over SSH
@@ -332,7 +332,7 @@ Close behind: VPS bootstrap (fresh server to hardened, dotfiles and tools instal
 | Idea | Pain and evidence | Novelty | Fit, effort, defensibility |
 | --- | --- | --- | --- |
 | 7. mosh / Eternal Terminal fallback and reconnect that reattaches tmux | Sessions drop and work is lost ([https://x.com/OmarchyUpdates/status/2136612993173696846](https://x.com/OmarchyUpdates/status/2136612993173696846); [https://devmaker.net/en/linux/claude-code-ssh-sessions-tmux-mosh/](https://devmaker.net/en/linux/claude-code-ssh-sessions-tmux-mosh/)). | mosh and Eternal Terminal are standalone; the integration is the point. | Part of Hosts connect. S. Low moat. mosh is not in the current package list. |
-| 8. Encrypted per-project secrets injected into shells | Plaintext .env files rely on .gitignore ([https://www.reddit.com/r/devops/comments/1rr3crv/a_workflow_for_encrypted_env_files_using_sops_age/](https://www.reddit.com/r/devops/comments/1rr3crv/a_workflow_for_encrypted_env_files_using_sops_age/)). | SOPS + age + direnv, dotenvx. | Keyring (ADR-041) and secretRef seam. M. Medium. |
+| 8. Encrypted per-project secrets injected into shells | Plaintext .env files rely on .gitignore ([https://www.reddit.com/r/devops/comments/1rr3crv/a_workflow_for_encrypted_env_files_using_sops_age/](https://www.reddit.com/r/devops/comments/1rr3crv/a_workflow_for_encrypted_env_files_using_sops_age/)). | SOPS + age + direnv, dotenvx. | Keyring (ADR-049) and secretRef seam. M. Medium. |
 | 9. Launcher that searches hosts, tunnels and projects | Separate pickers for each (oken, sshs). | Partial: app launchers exist. | D2 launcher and typed ActionService. S. Low. |
 | 10. Per-project dev environments in the Developer Hub | Nix versus mise friction ([https://news.ycombinator.com/item?id=42359499](https://news.ycombinator.com/item?id=42359499)). | Common standalone tools; Axiom's DEV_ENVIRONMENTS.md already designs 'pick your stack'. | Developer Hub, mise reuse. M. Low to medium. |
 | 11. Prod guard for tagged hosts | Mistakes on production hosts. | oken prod warnings. | Host tags from Hosts. S. Low. |
@@ -379,7 +379,7 @@ These numbers come from different machines and methods, so they compare orders o
 ## Key findings
 
 1. Axiom is a pre-alpha, Arch-based distro with its own Quickshell/QML shell, Hyprland as the default compositor (labwc as fallback), a QML installer, and a Developer Hub app store. It has only been verified in QEMU, and there is no public ISO.
-2. The AI-agent layer is designed but not built. The README says so plainly: "the AI layer is designed but not built". The agent work so far is design docs plus a proposed ADR-039 for coding-agent integration.
+2. The AI-agent layer is designed but not built. The README says so plainly: "the AI layer is designed but not built". The agent work so far is design docs plus a proposed ADR-047 for coding-agent integration.
 3. The strongest switching barriers people name are kernel-level anti-cheat games, Adobe and MS Office, driver and hardware problems (NVIDIA, audio, Wi-Fi, suspend), fear of the terminal, and fragmentation. Several switchers say AI is what kept them on Linux.
 4. Omarchy already markets itself as the "agentic" Linux. Its weak spots are security defaults (the docker-group root escalation, agents launched with permission-bypass flags), opinionated bloat, and breakage after updates. That leaves room for Axiom to compete on safety and recoverability rather than on agent launchers.
 5. The best opening is a safe system doctor: an agent that diagnoses driver, audio, Wi-Fi and update problems, proposes typed fixes, takes a snapshot first, and can roll back. Axiom already has the snapshot, rollback and narrow-privilege pieces (axiom-pkgd, btrfs/snapper) that this needs.
@@ -391,10 +391,10 @@ These numbers come from different machines and methods, so they compare orders o
 | Repo | What it is | Relation to Axiom |
 | --- | --- | --- |
 | Prof-bilal/Axiom | Public, Apache-2.0, main language QML. Created 18 Oct 2026; 2 stars; no releases, issues or PRs. | The main project. |
-| Prof-bilal/Axiom-omarchy | A fork of omacom/omarchy (branch quattro), MIT. Last push 26 Dec 2026. | A reference copy of Omarchy. ADR-037 (27 Nov 2026) says Axiom will harvest proven Omarchy parts (hardware quirks, firewall, idle lock, themes) into Axiom-owned, renamed files, without forking or tracking Omarchy. |
+| Prof-bilal/Axiom-omarchy | A fork of omacom/omarchy (branch quattro), MIT. Last push 26 Dec 2026. | A reference copy of Omarchy. ADR-045 (27 Nov 2026) says Axiom will harvest proven Omarchy parts (hardware quirks, firewall, idle lock, themes) into Axiom-owned, renamed files, without forking or tracking Omarchy. |
 | Prof-bilal/evereye-linux | EverEye, a Qt keep-awake utility for Linux (0.4.0 beta), bundled with the macOS app Insomnia. | A separate utility, not a base or predecessor. Its README mentions keeping the machine awake for AI agents, so it could become an optional Hub app. |
 
-The newest Axiom work is not on main. Main's last commit is from 25 Nov 2026. The branch stage1-3-verified-daily-driver has commits up to 4 Dec 2026, including ADRs 037 to 041, Phase 8 daily-driver packages, and a Phase 8 acceptance test. The README on both branches is stale: it still says Phase 7 is "in testing" and the Software Center is read-only, while PHASES.md on the branch says Phase 7 closed on 23 Nov 2026 and Phase 8 is next.
+The newest Axiom work is not on main. Main's last commit is from 25 Nov 2026. The branch stage1-3-verified-daily-driver has commits up to 4 Dec 2026, including ADRs 045 to 049, Phase 8 daily-driver packages, and a Phase 8 acceptance test. The README on both branches is stale: it still says Phase 7 is "in testing" and the Software Center is read-only, while PHASES.md on the branch says Phase 7 closed on 23 Nov 2026 and Phase 8 is next.
 
 ### Architecture and components
 
@@ -404,16 +404,16 @@ The newest Axiom work is not on main. Main's last commit is from 25 Nov 2026. Th
 | Compositor and session | Hyprland is the default (ADR-031, chosen 23 Nov 2026); labwc stays as the automatic fallback. ADR-001 (29 Oct 2026) removed Omarchy as the product foundation. |
 | Shell | Axiom Shell in Quickshell/QML: panel, dock, launcher, workspaces, tray, notifications, lock screen, control menus. |
 | Core apps | Files, Settings, Terminal integration, Software Center, Developer Hub (universal store: Flathub, pacman and distro catalogue search, ADR-037 on main), app installer for local files. |
-| Installer | Native QML installer run from the live desktop (ADR-035), optional LUKS encryption, btrfs layout. An image-based installer is proposed (ADR-038). |
+| Installer | Native QML installer run from the live desktop (ADR-035), optional LUKS encryption, btrfs layout. An image-based installer is proposed (ADR-046). |
 | Updates and recovery | axiom-pkgd, a narrow polkit-gated privileged helper; snapshot before update; rollback that also restores /boot kernels (ADR-036). The branch commit says the kernel-swap rollback passed 27 of 27 checks in QEMU. |
-| Daily-driver additions (branch) | ufw default-deny firewall (ADR-040, proposed), CUPS printing, udiskie removable media, imv/mpv/zathura viewers, hypridle idle lock, npm and pipx. The Phase 8 test reports 17 checks passing on an installed disk; idle lock and screenshot were skipped. |
-| AI layer | Design only: docs/ai (typed proposals, policy check, one-use grants, audit), ADR-023, ADR-039 (proposed coding-agent integration), and Dec 2026 research notes on an AI-native vision. No AI runtime code exists. |
+| Daily-driver additions (branch) | ufw default-deny firewall (ADR-048, proposed), CUPS printing, udiskie removable media, imv/mpv/zathura viewers, hypridle idle lock, npm and pipx. The Phase 8 test reports 17 checks passing on an installed disk; idle lock and screenshot were skipped. |
+| AI layer | Design only: docs/ai (typed proposals, policy check, one-use grants, audit), ADR-023, ADR-047 (proposed coding-agent integration), and Dec 2026 research notes on an AI-native vision. No AI runtime code exists. |
 
 ### AI-agent features: planned vs built
 
 - Built: nothing that runs a model. The Hub catalogue and docs list AI tools (Ollama, LM Studio, Claude Code, Codex, OpenCode and others) as installable apps.
 - Designed: a model proposes typed steps, policy re-checks each one, a narrow privileged executor runs one capability with a one-use grant, and every action is audited and recoverable where possible (docs/ai/AI_ARCHITECTURE.md).
-- Proposed (ADR-039): Hub installs of Claude Code, Codex and OpenCode without root, a hotkey launcher, a usage panel, shared agent instructions and skills, and rootless podman for local models. It explicitly rules out auto-approve flags, root for agents, passwordless privileged installs and unpinned vendor install scripts.
+- Proposed (ADR-047): Hub installs of Claude Code, Codex and OpenCode without root, a hotkey launcher, a usage panel, shared agent instructions and skills, and rootless podman for local models. It explicitly rules out auto-approve flags, root for agents, passwordless privileged installs and unpinned vendor install scripts.
 - Research (research/AXIOM-AI-NATIVE-VISION.md): UI understanding through accessibility trees, an AI-owned terminal and copy-on-write workspace, a desktop MCP bus, and a deterministic security broker. All of it is design.
 
 ### Maturity, gaps and rough edges
@@ -424,7 +424,7 @@ The newest Axiom work is not on main. Main's last commit is from 25 Nov 2026. Th
 | Verified in QEMU only | Real hardware is Phase 10. Wi-Fi and Bluetooth were simulated or absent in the VM, and no NVIDIA packages are in the x86_64 package list. | Untested on hardware |
 | Stale and conflicting docs | README status lags PHASES.md; ARCHITECTURE.md still says "Phase 3 shell MVP"; two different ADRs are numbered 037 (universal store on main, selective Omarchy reuse on the branch). | Docs drift |
 | Latest work sits on an unmerged branch | stage1-3-verified-daily-driver is ahead of main, and 16 branches exist. A newcomer cannot tell which branch is current. | Branch sprawl |
-| Daily-driver gaps | The Nov 23 audit listed no keyring, clipboard history, accessibility beyond text size, or update notifier. ADR-041 proposes gnome-keyring, but gnome-keyring is not in the branch package list yet. | Phase 8 |
+| Daily-driver gaps | The Nov 23 audit listed no keyring, clipboard history, accessibility beyond text size, or update notifier. ADR-049 proposes gnome-keyring, but gnome-keyring is not in the branch package list yet. | Phase 8 |
 | Licensing blocks redistribution | THIRD_PARTY_NOTICES.md says the inventory is incomplete and "redistribution is not authorized". | Release gate |
 | Honest self-reporting | The README, the landing page (AI demos labelled "Design example") and the audit reports state limits openly, which builds trust. | Strength |
 | Evidence-driven engineering | Each phase keeps QEMU evidence, CI runs unit tests, and the privileged helper is narrow and polkit-gated. | Strength |
@@ -503,7 +503,7 @@ Omarchy also draws strong praise, for example "12 hours into @omarchy and I'm ho
 
 | Compared with | Their strength | Axiom's difference |
 | --- | --- | --- |
-| Omarchy | Polished Hyprland setup, fast install, many agents one hotkey away | Don't compete on agent count or tiling aesthetics. Compete on safety defaults (no permission bypass, no root for agents, per ADR-039), snapshot-backed fixes, a calmer mouse-friendly desktop with dock and panel, and honest status reporting. |
+| Omarchy | Polished Hyprland setup, fast install, many agents one hotkey away | Don't compete on agent count or tiling aesthetics. Compete on safety defaults (no permission bypass, no root for agents, per ADR-047), snapshot-backed fixes, a calmer mouse-friendly desktop with dock and panel, and honest status reporting. |
 | Ubuntu / Fedora / Pop!_OS | Hardware support, stability, large communities | Axiom can't match their hardware matrix soon. Offer a guided troubleshooting agent and one-click rollback on top of a familiar graphical desktop, aimed at developers and switchers who hit driver and setup problems. |
 | Shadowfetch | Agent sandbox and sign-off on agent work | Closest rival on safety. Axiom can differ by focusing on system repair (drivers, audio, Wi-Fi, updates) rather than coding missions, and by tying every change to btrfs rollback. |
 | Linux-AI OS, Gnoppix, MakuluLinux | Bundled assistants or local models | These mostly add a chatbot. Axiom's typed-capability design and narrow privileged helper are a deeper integration, once built. |
@@ -515,16 +515,16 @@ This matches Axiom's own research. ADR-022 notes that "AI-native developer deskt
 
 | # | Recommendation | Evidence | Repo basis |
 | --- | --- | --- | --- |
-| P0 | Merge or clearly mark the current branch, refresh the README status, and fix the duplicate ADR-037 number. | Contributors need to know what is current. | Branch stage1-3-verified-daily-driver ahead of main; README stale. |
+| P0 | Merge or clearly mark the current branch, refresh the README status, and keep ADR numbers unique (Hub 2.0 stays ADR-037; Omarchy harvest is ADR-045). | Contributors need to know what is current. | Branch stage1-3-verified-daily-driver ahead of main; README stale. |
 | P0 | Publish a downloadable test ISO (even a pre-alpha image) once licensing allows. | Install friction and fragmentation complaints; nobody can try Axiom today. | No releases; redistribution not authorized per THIRD_PARTY_NOTICES.md. |
-| P0 | Finish Phase 8 daily-driver items: keyring, clipboard history, accessibility, update notifier. | Polish and missing-basics complaints about Linux and Omarchy. | Phase 8 list in PHASES.md; ADR-041 keyring proposed. |
+| P0 | Finish Phase 8 daily-driver items: keyring, clipboard history, accessibility, update notifier. | Polish and missing-basics complaints about Linux and Omarchy. | Phase 8 list in PHASES.md; ADR-049 keyring proposed. |
 | P1 | Start hardware testing (Phase 10) early on a few common laptops, including NVIDIA, and record suspend, audio and Wi-Fi results. | NVIDIA, audio, Wi-Fi and suspend are recurring switch-back reasons. | Currently QEMU only; no NVIDIA packages in the list. |
 | P1 | Build a read-only "Axiom Doctor" first: collect logs, explain errors in plain language, and suggest fixes without changing anything. | Agents diagnosing Wi-Fi and driver problems helped users; wrong AI fixes bricked systems, so start read-only. | Typed-proposal design in docs/ai; no runtime yet. |
-| P1 | Then allow Doctor fixes only through typed axiom-pkgd actions, with a snapshot before each change and one-click rollback. | Snapshot recovery saved users after AI mistakes; Omarchy's bypass flags draw criticism. | axiom-pkgd, ADR-033/036 rollback, ADR-039 rules. |
+| P1 | Then allow Doctor fixes only through typed axiom-pkgd actions, with a snapshot before each change and one-click rollback. | Snapshot recovery saved users after AI mistakes; Omarchy's bypass flags draw criticism. | axiom-pkgd, ADR-033/036 rollback, ADR-047 rules. |
 | P1 | Treat crash logs and error text as untrusted input to any agent. | Omarchy issue #14301 on unsanitized crash metadata in prompts. | ADR-023 R3 already says model output and shared content are untrusted. |
-| P2 | Ship ADR-039 coding-agent integration: rootless installs, launcher, usage panel, shared skills, no auto-approve. | Developers expect agents to be easy to install; safety is the differentiator. | ADR-039 proposed; Hub already lists AI tools. |
+| P2 | Ship ADR-047 coding-agent integration: rootless installs, launcher, usage panel, shared skills, no auto-approve. | Developers expect agents to be easy to install; safety is the differentiator. | ADR-047 proposed; Hub already lists AI tools. |
 | P2 | Add a Windows on-ramp: clear status for .exe apps, Wine/Bottles presets, and guidance on anti-cheat games. | Confusion about running .exe files and anti-cheat games. | ADR-022 plans a Windows on-ramp after the usable line; Hub lists Bottles and Steam. |
-| P2 | Offer an OS keyring-backed store for AI API keys. | Users don't know where to keep API keys safely. | ADR-041 keyring; secretRef seam in ADR-023. |
+| P2 | Offer an OS keyring-backed store for AI API keys. | Users don't know where to keep API keys safely. | ADR-049 keyring; secretRef seam in ADR-023. |
 | P3 | Keep the desktop fully usable with AI off, and say so in marketing. | Some users reject "agentic OS" branding. | Existing rule: the core desktop works without cloud AI. |
 
 ## 8. Novel feature ideas
@@ -626,7 +626,7 @@ Build first: the Change Ledger, Try-Before-Apply, and Switch Check. (Superseded 
 - **What it does:** Any log, crash report, file or web page handed to an agent is wrapped and labelled as untrusted data. Agents started this way never run with auto-approve, and any action they propose still goes through typed approval.
 - **Pain it solves:** Omarchy issue #14301 reports crash metadata spliced unfenced into the diagnosis prompt, with agents on that path launched with permission-bypass flags ([https://github.com/omacom/omarchy/issues/14301](https://github.com/omacom/omarchy/issues/14301)).
 - **Why distros haven't:** Agent integration is new, and prompt injection is usually treated as the model vendor's problem.
-- **Fit with Axiom:** ADR-023 already proposes an untrusted-content wrapper seam, and ADR-039 rules out auto-approve flags.
+- **Fit with Axiom:** ADR-023 already proposes an untrusted-content wrapper seam, and ADR-047 rules out auto-approve flags.
 - **Effort and moat:** M. Moderate moat; a trust feature that supports the ledger and Try-Before-Apply.
 
 ### 6. Separate OS identity per agent
@@ -634,7 +634,7 @@ Build first: the Change Ledger, Try-Before-Apply, and Switch Check. (Superseded 
 - **What it does:** Each agent runs as its own user or sandbox identity with its own keys, so its actions are attributable and its access can be revoked without affecting you.
 - **Pain it solves:** An agent started from your terminal inherits your SSH keys and tokens, and server logs can't tell it from you ([https://jrobineau.com/en/blog/2026-12-22-ai-agent-logged-in-as-me-own-identity.html](https://jrobineau.com/en/blog/2026-12-22-ai-agent-logged-in-as-me-own-identity.html)).
 - **Why distros haven't:** Desktop agents are launched as ordinary user processes; separating them needs user management, credential handling and app integration.
-- **Fit with Axiom:** ADR-023 plans a broker under a dedicated unprivileged UID in Phase 11. ADR-039 currently lets agents run in the user's normal shell, so this would extend it.
+- **Fit with Axiom:** ADR-023 plans a broker under a dedicated unprivileged UID in Phase 11. ADR-047 currently lets agents run in the user's normal shell, so this would extend it.
 - **Effort and moat:** M. Good moat when combined with the ledger's actor identity.
 
 ### 7. Agent control panel with kill switch
@@ -642,7 +642,7 @@ Build first: the Change Ledger, Try-Before-Apply, and Switch Check. (Superseded 
 - **What it does:** One panel showing running agents, what each may do, resource and cost use, and a single control that stops all agents.
 - **Pain it solves:** Users want to know how much control agents get: "im super curious how much control they actually hand over to the agent" ([https://x.com/mathiasklassen/status/2135089142434251172](https://x.com/mathiasklassen/status/2135089142434251172)).
 - **Why distros haven't:** Agents are third-party CLIs with their own permission systems; the OS doesn't track them as a class.
-- **Fit with Axiom:** ADR-023 says background runs are transient systemd units so "kill is one command"; ADR-039 plans a usage panel.
+- **Fit with Axiom:** ADR-023 says background runs are transient systemd units so "kill is one command"; ADR-047 plans a usage panel.
 - **Effort and moat:** M. Low to moderate moat, since Omarchy already has an agents panel for usage.
 
 ### 8. Signed, data-only fix recipes
@@ -658,7 +658,7 @@ Build first: the Change Ledger, Try-Before-Apply, and Switch Check. (Superseded 
 - **What it does:** Agents call services through a local broker that adds the API key, so the agent and model never see the secret.
 - **Pain it solves:** A developer couldn't find a proper way to store AI API keys on Linux ([https://www.ericburel.tech/blog/agentic-linux-distribution](https://www.ericburel.tech/blog/agentic-linux-distribution)); prompt injection can make agents leak secrets they hold ([https://infisical.com/blog/agent-vault-the-open-source-credential-proxy-and-vault-for-agents](https://infisical.com/blog/agent-vault-the-open-source-credential-proxy-and-vault-for-agents)).
 - **Why distros haven't:** Secrets for agents are handled by developer tools and vault products, not desktops.
-- **Fit with Axiom:** ADR-041 keyring and the secretRef seam in ADR-023. Could integrate a standalone proxy such as Infisical Agent Vault rather than build one.
+- **Fit with Axiom:** ADR-049 keyring and the secretRef seam in ADR-023. Could integrate a standalone proxy such as Infisical Agent Vault rather than build one.
 - **Effort and moat:** L if built from scratch. Low moat if existing proxies are adopted.
 
 ### 10. System-wide default AI assistant portal

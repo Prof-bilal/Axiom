@@ -1,4 +1,4 @@
-# ADR 037: Selective reuse of Omarchy components
+# ADR 045: Selective reuse of Omarchy components
 
 Status: Accepted 2026-11-27 (owner chose "harvest parts"). Amends [ADR-001](001-remove-omarchy.md); does not reverse it.
 

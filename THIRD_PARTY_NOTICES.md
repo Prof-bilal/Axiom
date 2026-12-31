@@ -60,7 +60,7 @@ release blocker like all of `branding/`.
 | ModelCheck | `Prof-bilal/ModelChecker` | `main` `eddcf746` | **No LICENSE file**; `cli/package.json` declares MIT — must be fixed before shipping |
 | Morphix | `Prof-bilal/Morphix` | `main` `1ee76d11` | MIT OR Apache-2.0 |
 
-## Omarchy (harvested components, ADR-037)
+## Omarchy (harvested components, ADR-045)
 
 | Project | Source | Pinned | License |
 | --- | --- | --- | --- |

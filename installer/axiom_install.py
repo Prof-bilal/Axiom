@@ -57,7 +57,7 @@ BASE_PACKAGES = [
     "usbutils", "archlinux-appstream-data",
     # Hub user-scope installers (npm, pipx, AppImage runtime), as on the live image.
     "npm", "python-pipx", "fuse2",
-    # Daily driver (Phase 8): idle lock, firewall (ADR-040), printing, removable media, viewers.
+    # Daily driver (Phase 8): idle lock, firewall (ADR-048), printing, removable media, viewers.
     "swayidle", "ufw", "cups", "cups-pdf", "cups-pk-helper", "system-config-printer", "avahi",
     # Lean desktop shell (ADR-042); quickshell above is kept only for on-demand QML apps (0 MB idle).
     "fuzzel", "mako", "swaybg", "swaylock", "slurp",
@@ -116,7 +116,7 @@ RemainAfterExit=yes
 WantedBy=multi-user.target
 EOU
 systemctl enable axiom-snapper-setup.service"""]
-# ADR-040: ufw ships with ENABLED=no; its packaged defaults deny inbound and allow outbound.
+# ADR-048: ufw ships with ENABLED=no; its packaged defaults deny inbound and allow outbound.
 FIREWALL_SETUP = ["sed -i 's/^ENABLED=no/ENABLED=yes/' /etc/ufw/ufw.conf && grep -q '^ENABLED=yes' /etc/ufw/ufw.conf"]
 
 # Axiom-owned files copied from the live medium into the target (nothing else).

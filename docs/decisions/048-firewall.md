@@ -1,4 +1,4 @@
-# ADR 040: Default-deny firewall
+# ADR 048: Default-deny firewall
 
 Status: Proposed 2026-11-27. Closes a Phase 8 P0 gap (`reports/phase-8/04-linux-feature-gap-analysis.md`).
 

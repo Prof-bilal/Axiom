@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 8 daily-driver acceptance on an installed btrfs system (Stage 3, ADR-040).
+"""Phase 8 daily-driver acceptance on an installed btrfs system (Stage 3, ADR-048).
 
     tests/phase8-daily-driver.py INSTALL_DIR OUTDIR
 
@@ -9,7 +9,7 @@ through sudo, as the other installed-system tests do.
 
 Checks, in order:
   1. the packages the daily-driver features need are installed
-  2. firewall: ufw is active with inbound denied by default (ADR-040)
+  2. firewall: ufw is active with inbound denied by default (ADR-048)
   3. printing: cups is listening; a job to the cups-pdf printer produces a PDF for the user
   4. viewers: the default apps for images, video and PDF are the ones shipped
   5. Hub runtimes: npm, pipx and fuse2 are present for the user (user-scope installs)
@@ -162,7 +162,7 @@ for pkg in PACKAGES:
         missing.append(pkg)
 g.check(not missing, f"daily-driver packages are installed (missing: {missing or 'none'})")
 
-# 2. firewall (ADR-040)
+# 2. firewall (ADR-048)
 rc, out = g.sh("ufw status verbose", 30)
 g.check("Status: active" in out, "ufw is active")
 g.check("Default: deny (incoming)" in out, "ufw denies incoming connections by default")

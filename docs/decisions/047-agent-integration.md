@@ -1,4 +1,4 @@
-# ADR 039: Coding-agent integration without a privileged AI path
+# ADR 047: Coding-agent integration without a privileged AI path
 
 Status: Proposed 2026-11-27. Scope: Release 0.1 only; the typed-grant broker (ADR-023, Phase 12) is not part of it.
 

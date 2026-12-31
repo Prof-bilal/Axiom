@@ -1,6 +1,6 @@
-# ADR 038: Image-based installer with deferred first-boot setup
+# ADR 046: Image-based installer with deferred first-boot setup
 
-Status: Proposed 2026-11-27. Amends ADR-021, ADR-026 and ADR-035; builds on ADR-037. Learning notes: `docs/engineering/FAST_INSTALL_EXPLAINED.md`.
+Status: Proposed 2026-11-27. Amends ADR-021, ADR-026 and ADR-035; builds on ADR-045. Learning notes: `docs/engineering/FAST_INSTALL_EXPLAINED.md`.
 
 ## Context
 The installer runs `archinstall` online in two pacstrap rounds, so an install downloads and unpacks hundreds of packages on

@@ -1,4 +1,4 @@
-"""Trust check for first-boot image state (ADR-037 prototype).
+"""Trust check for first-boot image state (ADR-045 prototype).
 
 Adapted from Omarchy `install/helpers/image-target.sh` (MIT, Copyright (c) David Heinemeier Hansson),
 function `omarchy_image_trusted`. Root will run whatever the deferred-step queue names, so the queue and

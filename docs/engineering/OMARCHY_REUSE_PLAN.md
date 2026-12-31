@@ -1,6 +1,6 @@
 # Axiom v1 plan: reuse Omarchy to finish a complete distro
 
-Date: 2026-11-27. Status: **D1 (harvest) accepted 2026-11-27; recorded as [ADR-037](../decisions/037-selective-omarchy-reuse.md). D3 default (keep Axiom shell) stands unless you object.**
+Date: 2026-11-27. Status: **D1 (harvest) accepted 2026-11-27; recorded as [ADR-045](../decisions/045-selective-omarchy-reuse.md). D3 default (keep Axiom shell) stands unless you object.**
 Compared: Axiom `main` against `Prof-bilal/Axiom-omarchy` (HEAD `2ebf597`, version
 `4.0.0.alpha`, upstream `omacom/omarchy`, MIT, copyright DHH).
 
@@ -28,7 +28,7 @@ an ADR. Reuse is allowed by the MIT license (keep the copyright notice in
   hooks) into Axiom paths, renamed `axiom-*`, with attribution. Alternative: rebase the
   whole product on Omarchy (fastest, but contradicts ADR-001 and makes Axiom "Omarchy
   with a theme", which is exactly what ADR-001 rejected).
-- **D2. Supersede ADR-001 with a new ADR-037** ("selective reuse of Omarchy
+- **D2. Supersede ADR-001 with a new ADR-045** ("selective reuse of Omarchy
   components") rather than silently editing it. Needed for the rule in `AGENTS.md`.
 - **D3. Shell.** Omarchy's shell is Quickshell/QML; Axiom's is also QML. Recommended:
   keep Axiom's shell, port only missing *plugins* (clipboard, reminders, emoji,
@@ -100,7 +100,7 @@ Order is chosen so each stage ends in a bootable, tested ISO. Every stage gate i
 "fresh QEMU install, reboot, checklist item passes, evidence retained", per `AGENTS.md`.
 
 **Stage 0: decisions and hygiene (1 to 2 days)**
-- Answer D1 to D3; write ADR-037; add Omarchy MIT notice to `THIRD_PARTY_NOTICES.md`.
+- Answer D1 to D3; write ADR-045; add Omarchy MIT notice to `THIRD_PARTY_NOTICES.md`.
 - Clear the 56 GB `iso/out-phase3-fix/evidence`; make CI run the 106 tests (H6).
 - Pin the Omarchy snapshot used (commit `2ebf597`) in `docs/engineering/`.
 
