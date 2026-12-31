@@ -257,7 +257,10 @@ def build_config(f, disk_path, disk_bytes):
                  "status": "create", "type": "primary"}]}]},
         "hostname": f["hostname"], "kernels": ["linux", "linux-lts"],
         "locale_config": {"kb_layout": f["keyboard"], "sys_enc": "UTF-8", "sys_lang": f["locale"]},
-        "network_config": {"type": "nm"}, "ntp": True, "offline": False,
+        # Keep archinstall aligned with the image and overlay.  "nm" installs and
+        # enables NetworkManager; the lean image deliberately uses standalone iwd
+        # with systemd-networkd and systemd-resolved instead.
+        "network_config": {"type": "iwd"}, "ntp": True, "offline": False,
         "packages": BASE_PACKAGES, "services": SERVICES, "custom_commands": SNAPPER_SETUP + FIREWALL_SETUP,
         "swap": {"enabled": True, "algorithm": "zstd"}, "timezone": f["timezone"], "script": "guided",
     }

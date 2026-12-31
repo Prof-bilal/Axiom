@@ -2,8 +2,9 @@ import QtQuick
 import Quickshell.Networking
 import "installer.js" as Ins
 
-// Join Wi-Fi before the install, using the same Quickshell.Networking service as Settings. The password
-// goes straight to NetworkManager and is cleared at once; it is never logged or stored by the installer.
+// The lean image uses standalone iwd, not NetworkManager. Quickshell.Networking
+// is retained only as a compatibility view when an NM backend is present; the
+// normal path below gives users the real iwd helper instead of a dead NM control.
 Item {
     id: page
     property var be
@@ -11,6 +12,7 @@ Item {
     readonly property var devices: Networking.devices ? Networking.devices.values : []
     readonly property var wifiDevices: devices.filter(function (d) { return d.type === DeviceType.Wifi })
     readonly property var wiredDevices: devices.filter(function (d) { return d.type === DeviceType.Wired })
+    readonly property bool legacyNetworkBackend: Networking.backend !== NetworkBackendType.None
     property string selected: ""
     property string netError: ""
     property bool reveal: false
@@ -26,10 +28,11 @@ Item {
     function bars(n) { return "▂▄▆█".slice(0, 1 + Math.min(3, Math.floor(n.signalStrength * 4))) }
     readonly property bool connecting: selNet !== null && selNet.state === ConnectionState.Connecting
 
-    readonly property string primaryText: be.online ? "Next" : "Connect"
+    readonly property string primaryText: be.online || !legacyNetworkBackend ? "Next" : "Connect"
     readonly property string secondaryText: "Skip"
     readonly property bool primaryDanger: false
     readonly property string status: be.online ? "Connected to the internet."
+        : !legacyNetworkBackend ? "Use a terminal: axiom-wifi (then return here and choose Next)."
         : connecting ? "Connecting…"
         : netError.length > 0 ? netError
         : "Searching for networks… Choose Skip to continue offline."
@@ -37,6 +40,7 @@ Item {
     function doSecondary() { be.go(2) }
     function doPrimary() {
         if (be.online) { be.next(); return }
+        if (!legacyNetworkBackend) { be.next(); return }
         var n = selNet
         if (!n) { netError = "Pick a network first."; return }
         netError = ""
@@ -58,7 +62,8 @@ Item {
         anchors.top: parent.top
         anchors.topMargin: 6
         title: "Connect to Network"
-        subtitle: "Choose a network to access the internet and download packages during installation."
+        subtitle: legacyNetworkBackend ? "Choose a network to access the internet and download packages during installation."
+            : "Ethernet configures automatically. For Wi-Fi, use axiom-wifi in a terminal."
     }
 
     Rectangle {
@@ -74,8 +79,30 @@ Item {
         IText {
             anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
             color: Ins.C.dim
-            text: page.wiredDevices.length === 0 ? "No adapter"
+            text: !page.legacyNetworkBackend ? (page.be.online ? "Connected" : "Managed by systemd-networkd")
+                : page.wiredDevices.length === 0 ? "No adapter"
                 : page.wiredDevices[0].connected ? "Connected" : (page.wiredDevices[0].hasLink ? "Link up" : "Cable unplugged")
+        }
+    }
+
+    Rectangle {
+        anchors.top: wiredRow.bottom
+        anchors.topMargin: 8
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: wiredRow.width
+        height: 150
+        radius: 8
+        color: Ins.C.side
+        border.color: Ins.C.line
+        visible: !page.legacyNetworkBackend && !page.be.online
+        Column {
+            anchors.centerIn: parent
+            spacing: 8
+            IText { text: "Wi-Fi uses standalone iwd"; color: Ins.C.text; font.bold: true }
+            IText { text: "Open a terminal and run:"; color: Ins.C.dim }
+            IText { text: "axiom-wifi"; color: Ins.C.orange; font.family: "monospace" }
+            IText { text: "axiom-wifi connect <SSID>"; color: Ins.C.orange; font.family: "monospace" }
+            IText { text: "Then return here and choose Next."; color: Ins.C.dim }
         }
     }
 
@@ -90,6 +117,7 @@ Item {
         color: Ins.C.side
         border.color: Ins.C.line
         clip: true
+        visible: page.legacyNetworkBackend
 
         IText {
             anchors.centerIn: parent
@@ -153,7 +181,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         width: wiredRow.width
         spacing: 6
-        visible: page.selNet !== null && page.secured(page.selNet) && !page.selNet.known && !page.be.online
+        visible: page.legacyNetworkBackend && page.selNet !== null && page.secured(page.selNet) && !page.selNet.known && !page.be.online
         InstallerField {
             id: psk
             width: parent.width
@@ -180,7 +208,7 @@ Item {
         anchors.topMargin: 12
         anchors.horizontalCenter: parent.horizontalCenter
         width: wiredRow.width
-        visible: page.selNet !== null && !page.secured(page.selNet)
+        visible: page.legacyNetworkBackend && page.selNet !== null && !page.secured(page.selNet)
         color: Ins.C.dim
         font.pixelSize: 13
         text: "This is an open network. No password is needed, but others nearby can see your traffic."

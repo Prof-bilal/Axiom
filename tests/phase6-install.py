@@ -464,8 +464,8 @@ def stage_installed(out, disk, vars_src, luks=False):
         g.check(g.sh("test -x /usr/local/bin/axiom-session && test -f /usr/local/share/axiom/shell/shell.qml && "
                      "test -f /etc/polkit-1/rules.d/51-axiom-system-settings.rules", 15)[0] == 0, "Axiom session, shell and polkit rules were installed")
         g.check(g.sh("ls /boot/loader/entries | grep -c -e linux.conf -e lts", 15)[1].strip() == "2", "two boot entries: linux and the linux-lts fallback")
-        g.check(g.sh("systemctl is-enabled NetworkManager bluetooth power-profiles-daemon axiom-provision | sort -u", 15)[1].strip() == "enabled",
-                "services enabled: NetworkManager, bluetooth, power-profiles-daemon, axiom-provision")
+        g.check(g.sh("systemctl is-enabled iwd systemd-networkd systemd-resolved bluetooth axiom-provision | sort -u", 15)[1].strip() == "enabled",
+                "services enabled: iwd, systemd-networkd, systemd-resolved, bluetooth, axiom-provision")
         # greeter: wrong password, then right password
         g.check(wait_login_screen(g), "greeter drawn: the AXIOM wordmark is on screen")
         cols = screen_colours(g, "login-check", LOGIN_COLOURS)

@@ -105,6 +105,10 @@ class Config(unittest.TestCase):
         esp, root = cfg["disk_config"]["device_modifications"][0]["partitions"]
         self.assertEqual(esp["mountpoint"], "/boot")
         self.assertEqual(root["fs_type"], "btrfs")
+        self.assertEqual(cfg["network_config"], {"type": "iwd"})
+        self.assertNotIn("NetworkManager", cfg["services"])
+        for service in ("iwd", "systemd-networkd", "systemd-resolved"):
+            self.assertIn(service, cfg["services"])
         self.assertIn({"name": "@", "mountpoint": "/"}, root["btrfs"])
         self.assertNotIn("disk_encryption", cfg)
         self.assertEqual(cfg["kernels"], ["linux", "linux-lts"])  # LTS is the fallback boot entry
