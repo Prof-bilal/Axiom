@@ -47,3 +47,7 @@ automation. Btrfs/Snapper recovery is per-operation, not universal undo.
 Each experiment records inputs, environment, expected result, failure evidence,
 security/performance impact and a decision. No research label authorizes a
 runtime dependency.
+
+## Later research
+
+- 2026-12-28/29: [Axiom Linux: repo scan and differentiation research](research/axiom-differentiation-research.md)
