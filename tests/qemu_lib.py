@@ -74,6 +74,7 @@ class Guest:
         self.failures = []
         self.duser = "axiom"  # desktop account (installed systems use the installer-created user)
         self._transcript = None
+        self.transcript_secrets = ()
 
     # ---- results ------------------------------------------------------------
     def ok(self, msg):
@@ -223,6 +224,9 @@ class Guest:
         """Append every root-shell command with its exit code and output to transcript.txt."""
         if self._transcript is None:
             self._transcript = open(self.p("transcript.txt"), "w")
+        for secret in self.transcript_secrets:
+            cmd = cmd.replace(secret, "[redacted]")
+            out = out.replace(secret, "[redacted]")
         self._transcript.write(f"$ {cmd}\n[rc={rc}]\n{out[:4000]}\n\n")
         self._transcript.flush()
 

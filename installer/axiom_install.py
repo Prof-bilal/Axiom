@@ -277,7 +277,7 @@ def hash_password(pw):
 
 def build_creds(f):
     creds = {"users": [{"username": f["username"], "enc_password": hash_password(f["password"]),
-                        "sudo": True, "groups": ["wheel", "video", "input", "audio", "rfkill", "tty"]}]}
+                        "sudo": True, "groups": ["wheel", "video", "audio", "rfkill"]}]}
     if f["luks"]:
         creds["encryption_password"] = f["luks_passphrase"]
     return creds
@@ -506,7 +506,7 @@ def post_install(f, target=TARGET, started=None):
     shutil.copy2("/etc/axiom/zshrc", os.path.join(home, ".zshrc"))
     run(chroot + ["chown", f"{f['username']}:{f['username']}", f"/home/{f['username']}/.zshrc"])
     run(chroot + ["install", "-d", "-m", "0700", "-o", f["username"], "-g", f["username"],
-                  f"/home/{f['username']}/.config/axiom"])
+                  f"/home/{f['username']}/.config", f"/home/{f['username']}/.config/axiom"])
     prof = json.dumps(build_profile(f), indent=2) + "\n"
     run(chroot + ["install", "-d", "-m", "0755", "/var/lib/axiom"])
     for dst in ("/var/lib/axiom/profile.json", f"/home/{f['username']}/.config/axiom/dev-profile.json"):

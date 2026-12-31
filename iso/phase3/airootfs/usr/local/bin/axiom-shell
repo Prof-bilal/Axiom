@@ -1,9 +1,8 @@
 #!/bin/sh
 # Start and supervise Axiom's lean Wayland desktop stack (ADR-042, ADR-043, ADR-044):
 #   mako (notifications) + optional swaybg (on non-Sway compositors).
-# Sway renders its solid background and swaybar natively with zero GTK3 resident at idle.
-# Polkit authentication prompts are handled on demand by /usr/local/bin/pkexec (0 MB idle);
-# set AXIOM_POLKIT_RESIDENT=1 or create ~/.config/axiom/polkit-resident to keep polkit-gnome resident.
+# Sway renders its solid background and swaybar natively without an external panel.
+# Start the session agent for direct D-Bus clients as well as pkexec.
 
 set -u
 
@@ -21,8 +20,8 @@ if [ "${AXIOM_COMPOSITOR:-sway}" != "sway" ] && command -v swaybg >/dev/null 2>&
   children="$children $!"
 fi
 
-# Opt-in resident polkit agent (off by default to keep GTK3 out of idle RAM; ADR-044).
-if [ "${AXIOM_POLKIT_RESIDENT:-0}" = 1 ] || [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/axiom/polkit-resident" ]; then
+# Set AXIOM_POLKIT_RESIDENT=0 to opt out of direct graphical prompts.
+if [ "${AXIOM_POLKIT_RESIDENT:-1}" = 1 ] || [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/axiom/polkit-resident" ]; then
   if [ -x /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 ]; then
     if ! pgrep -u "$(id -u)" -f '^/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1' >/dev/null 2>&1; then
       GIO_USE_VFS=local GTK_USE_PORTAL=0 DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null \

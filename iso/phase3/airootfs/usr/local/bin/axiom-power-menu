@@ -8,7 +8,7 @@ choice=$(printf 'Lock\nLogout\nReboot\nPower Off\n' | fuzzel --dmenu --config /e
 
 case "$choice" in
   Lock)
-    loginctl lock-session 2>/dev/null || swaylock -f -c 111518
+    swaylock -f -c 111518
     ;;
   Logout)
     if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then

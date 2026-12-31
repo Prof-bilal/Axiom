@@ -16,6 +16,7 @@ The installer is driven with key events and read back from the screen-text file 
 import argparse
 import base64
 import gzip
+import json
 import os
 import re
 import subprocess
@@ -257,6 +258,7 @@ def stage_inspect(iso, out, luks=False):
 
 def stage_install(iso, out, luks=False):
     g = Guest(iso, out, mem=2560, smp=2)
+    g.transcript_secrets = (PW, LUKS_PW)
     disk = mk_disk(out)
     kern, initrd = live_kernel(iso, out)
     # AXIOM_PKG_CACHE=/var/cache/pacman/pkg shares the host's package cache read-only, so the
@@ -390,6 +392,7 @@ class Installed:
 
     def __init__(self, out, disk, vars_src, net=False):
         self.g = Guest(None, out, mem=2560, smp=2)
+        self.g.transcript_secrets = (PW, LUKS_PW)
         self.g.vars_src = vars_src
         self.g.duser = USER
         self.g.extra = (net_args(True) if net else []) + disk_args(disk)
@@ -454,9 +457,16 @@ def stage_installed(out, disk, vars_src, luks=False):
                 "no autologin configured on the installed system")
         g.check(g.sh("passwd -S root | cut -d' ' -f2", 15)[1].strip() == "L", "root account is locked")
         g.check(g.sh("findmnt -no FSTYPE /; findmnt -no FSTYPE /boot", 15)[1].split() == ["btrfs", "vfat"], "root is btrfs, /boot is the ESP")
-        g.check(g.sh("grep -c . /var/lib/axiom/profile.json && grep -q neovim /var/lib/axiom/profile.json && "
-                     "! grep -q -i -e password -e passphrase /var/lib/axiom/profile.json", 15)[0] == 0,
-                "profile.json lists the selection and holds no secrets")
+        # The current form records Git identity but offers no tool selection.
+        rc, profile = g.sh("cat /var/lib/axiom/profile.json", 15)
+        g.check(rc == 0 and json.loads(profile) == {
+            "schema": 1, "user": USER, "git": {"name": GIT_NAME, "email": GIT_EMAIL},
+            "hub": [], "applied": {}
+        }, "profile contains exactly the submitted identity and empty selection")
+        g.check(g.sh(f"cmp /var/lib/axiom/profile.json /home/{USER}/.config/axiom/dev-profile.json")[0] == 0,
+                "user and system profiles match")
+        g.check(g.sh(f"runuser -u {USER} -- test -w /home/{USER}/.config")[0] == 0,
+                "desktop applications can create configuration directories")
         g.check(g.sh(f"stat -c '%a %U' /home/{USER}/.config/axiom/dev-profile.json", 15)[1].strip() == f"600 {USER}",
                 "user copy of the profile is private (0600)")
         g.check(g.sh(f"git config --file /home/{USER}/.gitconfig user.name; git config --file /home/{USER}/.gitconfig user.email", 15)[1].split("\n")
@@ -470,8 +480,11 @@ def stage_installed(out, disk, vars_src, luks=False):
         g.check(wait_login_screen(g), "greeter drawn: the AXIOM wordmark is on screen")
         cols = screen_colours(g, "login-check", LOGIN_COLOURS)
         g.check(cols["wordmark"] >= 300 and cols["box"] >= 100, f"greeter shows the wordmark and the password box ({cols})")
-        g.check(g.sh("journalctl -u greetd --no-pager | grep -c 'pixel renderer: drm'", 20)[1].strip() not in ("", "0"),
-                "the greeter draws through DRM (pixel renderer), not the text-console fallback")
+        # greetd can route stderr to the VT. Require a DRM card held by the
+        # live greeter as well as the rendered screen checked above.
+        g.check(g.sh("pid=$(pgrep -u greeter -f '/axiom-greeter$') && "
+                     "ls -l /proc/$pid/fd | grep -E '/dev/dri/card[0-9]+$'")[0] == 0,
+                "graphical greeter holds a DRM card")
         g.check(80 <= int(g.sh("stty -F /dev/tty1 size", 10)[1].split()[-1]) <= 130, "installed system uses the large console font (vconsole.conf)")
         g.shot("greeter-login")
         start = len(g.raw)
@@ -484,21 +497,36 @@ def stage_installed(out, disk, vars_src, luks=False):
         # Settings persistence
         g.user("mkdir -p ~/.config/axiom && printf '{\"version\":1,\"textScale\":1.2,\"idleBlankMinutes\":7}' > ~/.config/axiom/settings.json", 15)
         g.check(g.user("grep -q '\"idleBlankMinutes\":7' ~/.config/axiom/settings.json", 15)[0] == 0, "setting written")
-        # lock screen
-        g.check(g.user(f"{QS} call axiom isLocked", 20)[1].strip() == "false", "screen starts unlocked")
-        g.user(f"{QS} call axiom lock", 20)
-        time.sleep(3)
-        g.check(g.user(f"{QS} call axiom isLocked", 20)[1].strip() == "true", "lock request locks the screen")
+        # Exercise the installed shortcut and verify PAM rejection and session continuity.
+        sway = g.sh(f"pgrep -u {USER} -x sway")[1].strip()
+        locked = f"pgrep -u {USER} -x swaylock"
+        if not sway.isdigit() or g.sh(locked)[0] != 1:
+            raise RuntimeError("expected one unlocked Sway session")
+        g.key("meta_l-l", 3)
+        if g.sh(locked)[0] != 0:
+            raise RuntimeError("lock shortcut failed")
+        g.shot("locked")
         t.say("not-the-password"); t.enter()
-        time.sleep(3)
-        g.check(g.user(f"{QS} call axiom isLocked", 20)[1].strip() == "true", "wrong password keeps the screen locked")
+        time.sleep(5)
+        if g.sh(locked)[0] != 0:
+            raise RuntimeError("lock disappeared after wrong password")
+        g.check(g.sh("journalctl -b --no-pager | grep 'swaylock.*authentication failure'")[0] == 0,
+                "PAM rejected the wrong password")
         t.say(PW); t.enter()
         time.sleep(4)
-        g.check(g.user(f"{QS} call axiom isLocked", 20)[1].strip() == "false", "correct password unlocks the screen")
+        g.check(g.sh(locked)[0] == 1 and g.sh(f"pgrep -u {USER} -x sway")[1].strip() == sway,
+                "correct password restores the same Sway session")
         g.shot("installed-session")
         # secrets must not be in the journal or world-readable state
         g.check(g.sh("journalctl -b --no-pager | grep -c -e '%s' -e 'wrong-password-1' -e 'not-the-password' || true" % PW, 30)[1].strip().splitlines()[-1] == "0",
                 "no password in the journal")
+        # This disposable installation submitted no tools. Seed real pending
+        # catalogue items before the first provisioning boot for this selection.
+        if g.sh(r"""systemctl stop axiom-provision && cd /var/lib/axiom &&
+                  mv provision-state.json empty-selection.json &&
+                  sed -i 's/"hub": \[\]/"hub": ["git", "neovim"]/' profile.json &&
+                  grep -q neovim profile.json""".replace("\n", " "))[0] != 0:
+            raise RuntimeError("could not prepare pending Hub selection")
         g.sh("sync", 20)
         mark = len(g.raw)
         g.sh("systemctl reboot", 15)
@@ -506,7 +534,7 @@ def stage_installed(out, disk, vars_src, luks=False):
         g.check(g.sh("id -u", 15)[1].strip() == "0", "root shell after reboot")
         g.check(g.sh(f"grep -q '\"idleBlankMinutes\":7' /home/{USER}/.config/axiom/settings.json", 15)[0] == 0,
                 "Settings survived the reboot")
-        g.check(g.sh("pgrep -x quickshell >/dev/null; test $? -ne 0", 15)[0] == 0, "no session without login: no autologin after reboot")
+        g.check(g.sh("pgrep -x sway >/dev/null; test $? -eq 1", 15)[0] == 0, "no session without login: no autologin after reboot")
         start = len(g.raw)
         greeter_login(g, t, PW)
         g.check(inst.wait_ready(start, 240), "session starts again after reboot")

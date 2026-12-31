@@ -1,4 +1,4 @@
-"""ADR-042/043/044 verification: lean Sway + swaybar + mako + fuzzel stack, zero idle GTK3, zram, THP=never, iwd+networkd."""
+"""ADR-042/043/044 verification: lean Sway + swaybar + mako + fuzzel stack, session authentication, zram, THP=never, iwd+networkd."""
 import os
 import shutil
 import subprocess
@@ -46,13 +46,16 @@ class LeanShellTests(unittest.TestCase):
         self.assertIn("<cornerRadius>0</cornerRadius>", raw)
         self.assertIn("<dropShadows>no</dropShadows>", raw)
 
-    def test_axiom_shell_has_no_idle_gtk3_or_waybar(self):
+    def test_axiom_shell_provides_desktop_authentication_without_waybar(self):
         script = read("usr/local/bin/axiom-shell")
         self.assertNotIn("quickshell", script)
         self.assertNotIn("waybar -c", script)
         self.assertIn("mako -c /etc/axiom/mako/config", script)
-        # polkit-gnome is strictly opt-in at idle; default is on-demand via /usr/local/bin/pkexec
-        self.assertIn("AXIOM_POLKIT_RESIDENT", script)
+        self.assertIn("AXIOM_POLKIT_RESIDENT:-1", script)
+        self.assertIn("polkit-gnome-authentication-agent-1", script)
+        menu = read("usr/local/bin/axiom-power-menu")
+        self.assertIn("swaylock -f", menu)
+        self.assertNotIn("loginctl lock-session", menu)
         # mako must receive the real session D-Bus for notifications.
         for line in script.splitlines():
             if "mako -c" in line:

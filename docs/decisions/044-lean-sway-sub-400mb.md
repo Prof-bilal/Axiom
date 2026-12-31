@@ -56,3 +56,14 @@ The on-demand polkit check on F1 and F2 reported `LEAKED` after `pkexec --versio
 - Process memory is well below earlier rounds, but the headline `free -m used` figure is not under 400 MiB on the installed image.
 - Wi-Fi is managed from the terminal (`axiom-wifi` / `iwctl`) instead of NetworkManager.
 - GUI polkit prompts depend on the `pkexec` wrapper or the resident opt-in.
+
+## Installed acceptance amendment
+
+The session now starts the existing unprivileged polkit agent by default. Direct
+clients could fail without a prompt when the wrapper had not started an agent.
+Authorization still belongs to polkit. Setting `AXIOM_POLKIT_RESIDENT=0` with
+no resident marker restores the previous on-demand behavior. Earlier idle
+measurements predate this change and need repeating. The power menu launches
+swaylock directly because an acknowledged logind request could leave Sway
+unlocked. New accounts omit permanent input and tty memberships and own their
+private configuration directory so applications can create profiles.
