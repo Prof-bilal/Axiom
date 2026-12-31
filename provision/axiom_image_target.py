@@ -12,5 +12,18 @@ def trusted(path, euid=None):
     """True only if `path` is a real file or directory (not a symlink), owned by `euid` (default: the
     running user), and writable by nobody else (neither group nor others). Missing paths are not trusted.
     """
-    # TODO(human): implement this check (see the guidance in the request).
-    raise NotImplementedError
+    if euid is None:
+        euid = os.geteuid()
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return False
+    if stat.S_ISLNK(info.st_mode):
+        return False
+    if not (stat.S_ISREG(info.st_mode) or stat.S_ISDIR(info.st_mode)):
+        return False
+    if info.st_uid != euid:
+        return False
+    if info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        return False
+    return True
