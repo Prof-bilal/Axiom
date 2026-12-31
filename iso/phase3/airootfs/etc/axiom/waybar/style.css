@@ -1,0 +1,57 @@
+/* Axiom lean bar stylesheet (ADR-042, ADR-043) — flat dark programmer palette, zero animations or shadows. */
+* {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  text-shadow: none;
+  transition: none;
+}
+
+window#waybar {
+  background-color: #111518;
+  color: #e6edf3;
+  border-bottom: 1px solid #2a3a40;
+}
+
+#workspaces button {
+  padding: 0 8px;
+  color: #8b949e;
+  background: transparent;
+}
+
+#workspaces button.active {
+  color: #111518;
+  background-color: #ffb348;
+  font-weight: bold;
+}
+
+#workspaces button:hover {
+  color: #e6edf3;
+  background-color: #1c2429;
+}
+
+#clock,
+#custom-volume,
+#network,
+#battery {
+  padding: 0 8px;
+  color: #e6edf3;
+}
+
+#custom-volume.muted,
+#custom-volume.idle,
+#network.disconnected {
+  color: #8b949e;
+}
+
+#battery.warning {
+  color: #ffb348;
+}
+
+#battery.critical {
+  color: #ff6b6b;
+  font-weight: bold;
+}

@@ -42,27 +42,38 @@ def write_atomic(path, text):
 # Desktop set mirrors the Phase 3/5 package list (iso/phase3/packages.x86_64).
 BASE_PACKAGES = [
     "base-devel", "git", "nano", "vim", "openssh", "sudo", "zsh", "btrfs-progs", "snapper", "cryptsetup",
-    "networkmanager", "wpa_supplicant", "polkit", "dbus", "pipewire", "pipewire-pulse", "pipewire-alsa",
-    "wireplumber", "alsa-utils", "mesa", "libglvnd", "wayland", "wayland-protocols", "labwc", "hyprland",
+    "iwd", "polkit", "dbus", "pipewire", "pipewire-pulse", "pipewire-alsa",
+    "wireplumber", "alsa-utils", "mesa", "libglvnd", "wayland", "wayland-protocols", "labwc", "sway",
     "xdg-desktop-portal", "xdg-desktop-portal-wlr", "xdg-desktop-portal-gtk", "gvfs", "quickshell",
     "qt6-declarative", "qt6-wayland", "qt6-svg", "qt6-5compat", "noto-fonts", "ttf-dejavu", "inter-font",
     "ttf-jetbrains-mono", "adwaita-icon-theme", "hicolor-icon-theme", "foot", "mousepad", "firefox",
-    "libnotify", "xdg-utils", "glib2", "bluez", "bluez-utils", "power-profiles-daemon", "upower",
+    "libnotify", "xdg-utils", "glib2", "bluez", "bluez-utils", "upower",
     "wlr-randr", "brightnessctl", "xkeyboard-config", "greetd", "python", "linux-firmware",
     "qemu-guest-agent", "mkinitcpio", "intel-ucode", "amd-ucode", "kbd", "plymouth",
     # Runtime deps of shipped apps (audit H1): Capture, AppImage/Flatpak install, Hub podman items,
     # polkit agent fallback, removable-media filesystems, and screen sharing on Hyprland.
     "grim", "wf-recorder", "wl-clipboard", "minisign", "bubblewrap", "flatpak", "distrobox", "podman",
-    "polkit-gnome", "xdg-desktop-portal-hyprland", "rsync", "less", "man-db", "dosfstools", "exfatprogs",
+    "polkit-gnome", "zram-generator", "rsync", "less", "man-db", "dosfstools", "exfatprogs",
     "usbutils", "archlinux-appstream-data",
     # Hub user-scope installers (npm, pipx, AppImage runtime), as on the live image.
     "npm", "python-pipx", "fuse2",
     # Daily driver (Phase 8): idle lock, firewall (ADR-040), printing, removable media, viewers.
-    "hypridle", "ufw", "cups", "cups-pdf", "cups-pk-helper", "system-config-printer", "avahi",
+    "swayidle", "ufw", "cups", "cups-pdf", "cups-pk-helper", "system-config-printer", "avahi",
+    # Lean desktop shell (ADR-042); quickshell above is kept only for on-demand QML apps (0 MB idle).
+    "fuzzel", "mako", "swaybg", "swaylock", "slurp",
     "udisks2", "udiskie", "gvfs-mtp", "imv", "mpv", "zathura", "zathura-pdf-mupdf",
 ]
-SERVICES = ["NetworkManager", "bluetooth", "power-profiles-daemon", "systemd-timesyncd", "qemu-guest-agent",
-            "ufw", "cups.socket", "avahi-daemon"]
+# ADR-042: cups.socket is socket-activated (0 MB idle); avahi-daemon, fcitx5, and docker.socket are opt-in
+# (enable docker.socket rather than docker.service if Docker is installed). No browser prewarm.
+SERVICES = ["systemd-networkd", "systemd-resolved", "iwd", "bluetooth", "systemd-timesyncd", "ufw", "cups.socket"]
+# ADR-044: optional services masked at install time to keep idle RAM <400 MiB.
+MASKED_SERVICES = [
+    "systemd-homed.service", "systemd-homed-activate.service",
+    "systemd-userdbd.service", "systemd-userdbd.socket",
+    "systemd-nsresourced.service", "systemd-nsresourced.socket",
+    "systemd-coredump.socket", "ModemManager.service",
+    "systemd-networkd-wait-online.service",
+]
 
 # Snapshots for updates and rollback (ADR-033). Inside the installer's chroot /.snapshots is busy,
 # so the setup is a one-time service that runs on the first boot of the installed system, when
@@ -114,9 +125,11 @@ OVERLAY = [
     "/etc/polkit-1/rules.d/51-axiom-system-settings.rules", "/etc/xdg/foot", "/etc/xdg/gtk-3.0",
     "/etc/xdg/gtk-4.0", "/etc/xdg/mimeapps.list", "/etc/pam.d/axiom-lock", "/usr/local/lib/axiom-greeter", "/usr/local/lib/axiom-tui", "/usr/local/lib/axiom-provision",
     "/usr/local/bin/axiom-provision", "/usr/share/plymouth/themes/axiom",
-    "/etc/systemd/system/power-profiles-daemon.service.d",
+    "/etc/iwd/main.conf", "/etc/systemd/network", "/etc/systemd/resolved.conf.d",
+    "/etc/systemd/zram-generator.conf", "/etc/sysctl.d/99-axiom-zram.conf", "/etc/systemd/coredump.conf.d",
     "/usr/local/bin/axiom-app", "/usr/local/bin/axiom-greeting", "/usr/local/bin/axiom-session",
-    "/usr/local/bin/axiom-shell", "/usr/local/bin/axiom-terminal", "/usr/local/share/axiom",
+    "/usr/local/bin/axiom-shell", "/usr/local/bin/axiom-status", "/usr/local/bin/axiom-power-menu", "/usr/local/bin/axiom-volume", "/usr/local/bin/axiom-wifi", "/usr/local/bin/pkexec", "/usr/local/bin/axiom-terminal", "/usr/local/share/axiom",
+    "/etc/systemd/user-preset/50-axiom-lean.preset",
     "/usr/local/bin/axiom-pkgd", "/usr/local/bin/axiom-pkg-update", "/usr/local/bin/axiom-pkg-rollback", "/usr/local/bin/axiom-boot-sync", "/usr/local/bin/axiom-hub", "/usr/local/lib/axiom-hub",
     "/usr/share/axiom/keys", "/usr/local/share/applications", "/usr/share/icons/axiom-cursors", "/usr/share/icons/default", "/usr/share/icons/hicolor/256x256/apps",
     "/usr/share/icons/hicolor/scalable", "/usr/local/share/themes",
@@ -453,6 +466,20 @@ def propagate_console(target=TARGET, cmdline="/proc/cmdline"):
         write_atomic(path, "\n".join(lines) + "\n")
 
 
+def apply_lean_kernel_params(target=TARGET):
+    """Append transparent_hugepage=never to installed systemd-boot entries (ADR-044)."""
+    entries = os.path.join(target, "boot/loader/entries")
+    if not os.path.isdir(entries):
+        return
+    param = "transparent_hugepage=never"
+    for name in os.listdir(entries):
+        path = os.path.join(entries, name)
+        lines = open(path).read().splitlines()
+        out = [(l.rstrip() + " " + param) if l.startswith("options") and param not in l else l
+               for l in lines]
+        write_atomic(path, "\n".join(out) + "\n")
+
+
 def post_install(f, target=TARGET, started=None):
     progress(88, "Adding the Axiom desktop", "", started)
     apply_overlay(target)
@@ -512,6 +539,15 @@ def post_install(f, target=TARGET, started=None):
     run(chroot + ["systemctl", "enable", "greetd.service"])
     shutil.copy2("/usr/local/lib/axiom-provision/axiom-provision.service", os.path.join(target, "etc/systemd/system/axiom-provision.service"))
     run(chroot + ["systemctl", "enable", "axiom-provision.service"])
+    # ADR-043: socket-activate PipeWire/WirePlumber so audio stays at 0 MB idle.
+    run(chroot + ["systemctl", "--global", "disable", "pipewire.service", "pipewire-pulse.service"])
+    run(chroot + ["systemctl", "--global", "enable", "pipewire.socket", "pipewire-pulse.socket", "wireplumber.service"])
+    # ADR-044: point resolv.conf at systemd-resolved stub and mask unused optional services.
+    resolv = os.path.join(target, "etc/resolv.conf")
+    if os.path.lexists(resolv):
+        os.unlink(resolv)
+    os.symlink("/run/systemd/resolve/stub-resolv.conf", resolv)
+    run(chroot + ["systemctl", "mask"] + MASKED_SERVICES)
     # sudo for wheel (password required)
     # Created 0440 from the start so the file is never briefly readable at the default umask (audit S6).
     with os.fdopen(os.open(os.path.join(target, "etc/sudoers.d/10-wheel"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o440), "w") as fh:
@@ -519,6 +555,7 @@ def post_install(f, target=TARGET, started=None):
     require_local_signatures(target)
     propagate_console(target)
     boot_splash(target)
+    apply_lean_kernel_params(target)
     progress(97, "Finishing up", "", started)
 
 

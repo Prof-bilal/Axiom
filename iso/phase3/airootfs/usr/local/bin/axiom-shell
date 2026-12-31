@@ -1,29 +1,51 @@
 #!/bin/sh
-# Supervise the Axiom Shell so a shell crash does not end the session.
-# The shell is a single Quickshell process hosting every surface (see
-# docs/research/phase3/features/session-startup.md for the failure model).
+# Start and supervise Axiom's lean Wayland desktop stack (ADR-042, ADR-043, ADR-044):
+#   mako (notifications) + optional swaybg (on non-Sway compositors).
+# Sway renders its solid background and swaybar natively with zero GTK3 resident at idle.
+# Polkit authentication prompts are handled on demand by /usr/local/bin/pkexec (0 MB idle);
+# set AXIOM_POLKIT_RESIDENT=1 or create ~/.config/axiom/polkit-resident to keep polkit-gnome resident.
 
-SHELL_DIR=/usr/local/share/axiom/shell
+set -u
 
-# AXIOM_SESSION_PID (exported by axiom-session) is the dbus-run-session
-# process, which lives exactly as long as the compositor. When it is gone
-# (compositor crash or session end) there is nothing left to serve; without
-# this check an orphaned supervisor would restart the shell forever. ($PPID
-# is not usable: the compositor's autostart/exec detaches the process.) Unset in development runs.
+children=""
+cleanup() {
+  for pid in $children; do
+    kill "$pid" 2>/dev/null || true
+  done
+}
+trap cleanup EXIT HUP INT TERM
+
+# Sway renders solid backgrounds natively; swaybg is only needed on fallback compositors (labwc/Hyprland).
+if [ "${AXIOM_COMPOSITOR:-sway}" != "sway" ] && command -v swaybg >/dev/null 2>&1; then
+  swaybg -c "#111518" >/dev/null 2>&1 &
+  children="$children $!"
+fi
+
+# Opt-in resident polkit agent (off by default to keep GTK3 out of idle RAM; ADR-044).
+if [ "${AXIOM_POLKIT_RESIDENT:-0}" = 1 ] || [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/axiom/polkit-resident" ]; then
+  if [ -x /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 ]; then
+    if ! pgrep -u "$(id -u)" -f '^/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1' >/dev/null 2>&1; then
+      GIO_USE_VFS=local GTK_USE_PORTAL=0 DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null \
+        /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &
+      children="$children $!"
+    fi
+  fi
+fi
+
+# Supervise mako (lightweight Wayland notification daemon using session D-Bus) until the session ends.
 fails=0
 while :; do
-  if [ -n "$AXIOM_SESSION_PID" ] && ! kill -0 "$AXIOM_SESSION_PID" 2>/dev/null; then
+  if [ -n "${AXIOM_SESSION_PID:-}" ] && ! kill -0 "$AXIOM_SESSION_PID" 2>/dev/null; then
     echo "axiom-shell: session (pid $AXIOM_SESSION_PID) has ended; exiting" >&2
     exit 0
   fi
-  quickshell -p "$SHELL_DIR"
+  mako -c /etc/axiom/mako/config
   rc=$?
   if [ "$rc" -eq 0 ]; then
     exit 0
   fi
   fails=$((fails + 1))
-  echo "axiom-shell: shell exited with status $rc (restart $fails)" >&2
-  # Back off if the shell keeps crashing, so we do not spin the CPU.
+  echo "axiom-shell: mako exited with status $rc (restart $fails)" >&2
   if [ "$fails" -ge 5 ]; then
     sleep 5
   else

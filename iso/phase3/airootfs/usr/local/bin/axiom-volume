@@ -1,0 +1,24 @@
+#!/bin/sh
+# Non-waking PipeWire volume indicator for waybar (ADR-043).
+# When PipeWire is parked (socket-activated, not yet running), emits "VOL --"
+# without touching the PipeWire socket so audio stays at 0 MB idle.
+
+if ! pgrep -u "$(id -u)" -x pipewire >/dev/null 2>&1; then
+  printf '{"text":"VOL --","class":"idle","tooltip":"Audio parked (click or press volume key to start PipeWire)"}\n'
+  exit 0
+fi
+
+out=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null) || {
+  printf '{"text":"VOL --","class":"idle","tooltip":"No default audio sink"}\n'
+  exit 0
+}
+
+case "$out" in
+  *MUTED*)
+    printf '{"text":"VOL MUTE","class":"muted","tooltip":"Muted (click to unmute)"}\n'
+    ;;
+  *)
+    pct=$(printf '%s\n' "$out" | awk '{ printf "%d", ($2 * 100 + 0.5) }')
+    printf '{"text":"VOL %s%%","class":"active","tooltip":"Volume %s%% (click to mute, scroll to adjust)"}\n' "$pct" "$pct"
+    ;;
+esac

@@ -1,0 +1,40 @@
+#!/bin/sh
+# Lightweight Wi-Fi helper using iwd's iwctl (ADR-044).
+# Usage:
+#   axiom-wifi                       # show status and scan nearby networks
+#   axiom-wifi connect <SSID>        # connect to a Wi-Fi network (prompts for passphrase)
+#   axiom-wifi interactive           # open interactive iwctl shell
+
+set -eu
+
+if ! command -v iwctl >/dev/null 2>&1; then
+  echo "axiom-wifi: iwctl not found (install iwd)" >&2
+  exit 1
+fi
+
+dev=$(iwctl device list 2>/dev/null | awk '/station/ { print $2; exit }')
+if [ -z "${dev:-}" ]; then
+  echo "axiom-wifi: no Wi-Fi station device detected" >&2
+  exit 1
+fi
+
+case "${1:-status}" in
+  connect)
+    if [ -z "${2:-}" ]; then
+      echo "Usage: axiom-wifi connect <SSID>" >&2
+      exit 2
+    fi
+    exec iwctl station "$dev" connect "$2"
+    ;;
+  interactive)
+    exec iwctl
+    ;;
+  status|*)
+    echo "Device: $dev"
+    iwctl station "$dev" show || true
+    iwctl station "$dev" scan 2>/dev/null || true
+    sleep 1
+    iwctl station "$dev" get-networks || true
+    echo "Connect with: axiom-wifi connect <SSID>  (or run: iwctl)"
+    ;;
+esac

@@ -1,0 +1,26 @@
+#!/bin/sh
+# Minimal session power menu using fuzzel --dmenu (ADR-042).
+# Works identically under Hyprland and labwc.
+
+set -u
+
+choice=$(printf 'Lock\nLogout\nReboot\nPower Off\n' | fuzzel --dmenu --config /etc/axiom/fuzzel/fuzzel.ini --prompt "session> " --lines 4)
+
+case "$choice" in
+  Lock)
+    loginctl lock-session 2>/dev/null || swaylock -f -c 111518
+    ;;
+  Logout)
+    if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+      hyprctl dispatch exit
+    else
+      labwc --exit 2>/dev/null || loginctl terminate-session "${XDG_SESSION_ID:-}"
+    fi
+    ;;
+  Reboot)
+    systemctl reboot
+    ;;
+  "Power Off")
+    systemctl poweroff
+    ;;
+esac

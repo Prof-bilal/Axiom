@@ -65,6 +65,12 @@ class BootSplash(unittest.TestCase):
         self.assertTrue(emit.called)
         self.assertEqual(emit.call_args.args[0], "log")
 
+    def test_lean_kernel_params_thp_never(self):
+        ai.apply_lean_kernel_params(self.t)
+        ai.apply_lean_kernel_params(self.t)  # idempotent
+        text = open(os.path.join(self.t, "boot/loader/entries/arch.conf")).read()
+        self.assertEqual(text.count("transparent_hugepage=never"), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
