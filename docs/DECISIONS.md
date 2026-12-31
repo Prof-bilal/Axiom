@@ -413,3 +413,7 @@ Replaces the always-running Quickshell desktop shell with `waybar`, `fuzzel`, `m
 ## ADR-043: Round 2 idle session cuts (accepted)
 
 Eliminates duplicate D-Bus session buses, makes `at-spi` opt-in (`AXIOM_A11Y=1`), keeps `gvfsd`, `xdg-desktop-portal`, and `pipewire`/`wireplumber` strictly on-demand/socket-activated (with a non-waking `axiom-volume` waybar module), disables `ModemManager` autostart, and removes idle wrapper shells. Full record: [decisions/043-lean-idle-session-cuts.md](decisions/043-lean-idle-session-cuts.md).
+
+## ADR-044: Round 3 lean Sway default, swaybar, on-demand polkit agent, zram, THP=never, iwd + networkd (accepted)
+
+Makes Sway the default compositor with swaybar and `axiom-status`, starts the polkit-gnome agent only during `pkexec` calls, disables transparent huge pages, enables zram swap, masks optional systemd services, and replaces NetworkManager with iwd + systemd-networkd + systemd-resolved (`axiom-wifi` / `iwctl`). Installed QEMU idle `free -m used` measured 461 to 479 MiB, above the 400 MiB target, while total PSS fell to about 96 MiB. Full record: [decisions/044-lean-sway-sub-400mb.md](decisions/044-lean-sway-sub-400mb.md).
