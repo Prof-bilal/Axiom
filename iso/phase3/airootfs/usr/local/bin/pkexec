@@ -1,32 +1,61 @@
 #!/bin/sh
 # On-demand polkit authentication agent wrapper for Axiom (ADR-044).
-# Precedes /usr/bin/pkexec in PATH so GTK3 (polkit-gnome) is NOT resident at idle (0 MB),
-# yet GUI password dialogs work automatically whenever pkexec is invoked in a Wayland session.
+# /usr/local/bin precedes /usr/bin in PATH, so a PATH lookup of "pkexec" reaches this
+# wrapper. It starts polkit-gnome only for the duration of the call (0 MB GTK3 at idle),
+# then runs the real /usr/bin/pkexec with the arguments passed through unchanged.
+#
+# Hardening:
+# - Every helper is called by absolute path, and PATH/IFS are reset, so a caller's
+#   PATH or IFS cannot redirect anything this script runs.
+# - The agent is matched by its full command line: its process name (comm) is cut to
+#   15 characters, so "pgrep -x polkit-gnome-authentication-agent-1" never matches.
+# - Only an agent this wrapper started is stopped afterwards; a resident agent
+#   (AXIOM_POLKIT_RESIDENT=1) or one started by another call is left alone.
+# - If this wrapper is killed, the agent it started is stopped too.
 
 set -u
+PATH=/usr/bin:/bin
+IFS=' 	
+'
+export PATH
+
+REAL_PKEXEC=/usr/bin/pkexec
+AGENT=/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 
 agent_pid=""
 cleanup() {
   if [ -n "$agent_pid" ]; then
-    kill "$agent_pid" 2>/dev/null || true
+    /usr/bin/kill "$agent_pid" 2>/dev/null || true
     wait "$agent_pid" 2>/dev/null || true
+    agent_pid=""
   fi
 }
-trap cleanup EXIT HUP INT TERM
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
-AGENT="/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"
+if [ ! -x "$REAL_PKEXEC" ]; then
+  echo "pkexec: $REAL_PKEXEC not found" >&2
+  exit 127
+fi
+
+agent_running() {
+  /usr/bin/pgrep -u "$1" -f "^(/usr/bin/)?$AGENT" >/dev/null 2>&1
+}
+
 if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -x "$AGENT" ]; then
-  if ! pgrep -u "$(id -u)" -x polkit-gnome-authentication-agent-1 >/dev/null 2>&1; then
+  uid=$(/usr/bin/id -u)
+  if ! agent_running "$uid"; then
     GIO_USE_VFS=local GTK_USE_PORTAL=0 DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null \
       "$AGENT" >/dev/null 2>&1 &
     agent_pid=$!
-    # Give the agent a moment to register with polkitd over system D-Bus.
-    sleep 0.3
+    # Give the agent a moment to register with polkitd over the system bus.
+    /usr/bin/sleep 0.3
   fi
 fi
 
-/usr/bin/pkexec "$@"
+# Foreground on purpose: pkexec's text fallback needs the controlling terminal.
+"$REAL_PKEXEC" "$@"
 rc=$?
-cleanup
-trap - EXIT HUP INT TERM
 exit "$rc"
