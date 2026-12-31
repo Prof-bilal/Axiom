@@ -119,7 +119,8 @@ OVERLAY = [
     "/usr/local/bin/axiom-provision", "/usr/share/plymouth/themes/axiom",
     "/etc/systemd/system/power-profiles-daemon.service.d",
     "/usr/local/bin/axiom-app", "/usr/local/bin/axiom-greeting", "/usr/local/bin/axiom-session",
-    "/usr/local/bin/axiom-shell", "/usr/local/bin/axiom-power-menu", "/usr/local/bin/axiom-terminal", "/usr/local/share/axiom",
+    "/usr/local/bin/axiom-shell", "/usr/local/bin/axiom-power-menu", "/usr/local/bin/axiom-volume", "/usr/local/bin/axiom-terminal", "/usr/local/share/axiom",
+    "/etc/systemd/user-preset/50-axiom-lean.preset",
     "/usr/local/bin/axiom-pkgd", "/usr/local/bin/axiom-pkg-update", "/usr/local/bin/axiom-pkg-rollback", "/usr/local/bin/axiom-boot-sync",
     "/usr/share/axiom/keys", "/usr/local/share/applications", "/usr/share/icons/axiom-cursors", "/usr/share/icons/default", "/usr/share/icons/hicolor/256x256/apps",
     "/usr/share/icons/hicolor/scalable", "/usr/local/share/themes",
@@ -515,6 +516,9 @@ def post_install(f, target=TARGET, started=None):
     run(chroot + ["systemctl", "enable", "greetd.service"])
     shutil.copy2("/usr/local/lib/axiom-provision/axiom-provision.service", os.path.join(target, "etc/systemd/system/axiom-provision.service"))
     run(chroot + ["systemctl", "enable", "axiom-provision.service"])
+    # ADR-043: socket-activate PipeWire/WirePlumber so audio stays at 0 MB idle.
+    run(chroot + ["systemctl", "--global", "disable", "pipewire.service", "pipewire-pulse.service"])
+    run(chroot + ["systemctl", "--global", "enable", "pipewire.socket", "pipewire-pulse.socket", "wireplumber.service"])
     # sudo for wheel (password required)
     # Created 0440 from the start so the file is never briefly readable at the default umask (audit S6).
     with os.fdopen(os.open(os.path.join(target, "etc/sudoers.d/10-wheel"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o440), "w") as fh:

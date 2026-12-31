@@ -409,3 +409,7 @@ Launcher, usage panel, skills and local models for 0.1; no auto-approve flags, n
 ## ADR-042: Replace always-running Quickshell desktop shell with Waybar, Fuzzel, Mako, and Swaybg (accepted)
 
 Replaces the always-running Quickshell desktop shell with `waybar`, `fuzzel`, `mako`, `swaybg`, and `swaylock`, applies a lean Hyprland config (no animations/blur/shadows/rounding, `vfr = true`, `cursor.sync_gsettings_theme = false`, opt-in Xwayland), and makes `avahi-daemon`, `fcitx5`, and `udiskie` opt-in while keeping on-demand QML apps (`axiom-app`) and `axiom-pkgd` at 0 MB idle. Full record: [decisions/042-lean-shell-waybar-fuzzel-mako.md](decisions/042-lean-shell-waybar-fuzzel-mako.md).
+
+## ADR-043: Round 2 idle session cuts (accepted)
+
+Eliminates duplicate D-Bus session buses, makes `at-spi` opt-in (`AXIOM_A11Y=1`), keeps `gvfsd`, `xdg-desktop-portal`, and `pipewire`/`wireplumber` strictly on-demand/socket-activated (with a non-waking `axiom-volume` waybar module), disables `ModemManager` autostart, and removes idle wrapper shells. Full record: [decisions/043-lean-idle-session-cuts.md](decisions/043-lean-idle-session-cuts.md).

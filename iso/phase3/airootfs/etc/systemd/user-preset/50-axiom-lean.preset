@@ -1,0 +1,7 @@
+# Axiom lean user services (ADR-043): socket-activate PipeWire so audio stays
+# at 0 MB idle until an application plays sound or adjusts volume.
+enable pipewire.socket
+enable pipewire-pulse.socket
+enable wireplumber.service
+disable pipewire.service
+disable pipewire-pulse.service

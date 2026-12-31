@@ -1,5 +1,5 @@
-// Axiom lean status bar (ADR-042).
-// Event-driven modules (Hyprland IPC, PipeWire, Netlink, UPower); no fast polling loops.
+// Axiom lean status bar (ADR-042, ADR-043).
+// Event-driven modules (Hyprland IPC, Netlink, sysfs) + non-waking volume; no polling faster than 60 s.
 {
   "layer": "top",
   "position": "top",
@@ -7,7 +7,7 @@
   "spacing": 8,
   "modules-left": ["hyprland/workspaces"],
   "modules-center": ["clock"],
-  "modules-right": ["wireplumber", "network", "battery", "tray"],
+  "modules-right": ["custom/volume", "network", "battery"],
 
   "hyprland/workspaces": {
     "format": "{name}",
@@ -22,11 +22,14 @@
     "tooltip-format": "{:%Y-%m-%d %H:%M}"
   },
 
-  "wireplumber": {
-    "format": "VOL {volume}%",
-    "format-muted": "VOL MUTE",
-    "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
-    "scroll-step": 5
+  "custom/volume": {
+    "exec": "/usr/local/bin/axiom-volume",
+    "return-type": "json",
+    "interval": 60,
+    "signal": 8,
+    "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle; pkill -RTMIN+8 waybar",
+    "on-scroll-up": "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+; pkill -RTMIN+8 waybar",
+    "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-; pkill -RTMIN+8 waybar"
   },
 
   "network": {
@@ -45,10 +48,5 @@
     "format": "BAT {capacity}%",
     "format-charging": "CHG {capacity}%",
     "format-plugged": "AC {capacity}%"
-  },
-
-  "tray": {
-    "icon-size": 14,
-    "spacing": 6
   }
 }

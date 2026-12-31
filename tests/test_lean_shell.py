@@ -110,5 +110,51 @@ class LeanShellTests(unittest.TestCase):
         self.assertIn("/usr/local/bin/axiom-power-menu", ai.OVERLAY)
 
 
+    def test_single_dbus_session_and_opt_in_a11y(self):
+        session = read("usr/local/bin/axiom-session")
+        self.assertIn('$XDG_RUNTIME_DIR/bus', session)
+        self.assertIn("exec_with_bus", session)
+        self.assertIn("NO_AT_BRIDGE=1", session)
+        self.assertIn("GTK_A11Y=none", session)
+        self.assertIn("AXIOM_A11Y", session)
+        self.assertIn("pgrep -x waybar", session)
+
+    def test_idle_gtk_daemons_isolated_from_gvfs_and_portals(self):
+        shell_script = read("usr/local/bin/axiom-shell")
+        self.assertGreaterEqual(shell_script.count("GIO_USE_VFS=local"), 2)
+        self.assertGreaterEqual(shell_script.count("GTK_USE_PORTAL=0"), 2)
+        self.assertGreaterEqual(shell_script.count("DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null"), 2)
+        # mako must still receive the real session D-Bus for notifications.
+        for line in shell_script.splitlines():
+            if "mako -c" in line:
+                self.assertNotIn("DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null", line)
+
+    def test_pipewire_socket_activation_and_non_waking_volume(self):
+        preset = read("etc/systemd/user-preset/50-axiom-lean.preset")
+        self.assertIn("enable pipewire.socket", preset)
+        self.assertIn("enable pipewire-pulse.socket", preset)
+        self.assertIn("enable wireplumber.service", preset)
+        self.assertIn("disable pipewire.service", preset)
+        self.assertIn("disable pipewire-pulse.service", preset)
+
+        vol = read("usr/local/bin/axiom-volume")
+        self.assertIn("pgrep", vol)
+        self.assertIn("pipewire", vol)
+        self.assertIn("VOL --", vol)
+
+        cfg = read("etc/axiom/waybar/config.jsonc")
+        self.assertNotIn('"wireplumber"', cfg)
+        self.assertNotIn('"tray"', cfg)
+        self.assertIn('"custom/volume"', cfg)
+        self.assertIn("/usr/local/bin/axiom-volume", cfg)
+
+    def test_modemmanager_disabled_and_no_idle_shell_wrappers(self):
+        self.assertFalse(os.path.exists(os.path.join(ROOTFS, "etc/systemd/system/multi-user.target.wants/ModemManager.service")))
+        self.assertFalse(os.path.exists(os.path.join(ROOTFS, "etc/systemd/system/dbus-org.freedesktop.ModemManager1.service")))
+        lua = read("etc/axiom/hypr/hyprland.lua")
+        self.assertIn('exec /usr/local/bin/axiom-shell', lua)
+        self.assertIn('exec hypridle -c /etc/axiom/hypridle.conf', lua)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -13,9 +13,9 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 
 -- Started once the compositor is up (labwc equivalent: /etc/axiom/labwc/autostart).
 hl.on("hyprland.start", function()
-    hl.exec_cmd("/usr/local/bin/axiom-shell >/dev/null 2>&1")
+    hl.exec_cmd("exec /usr/local/bin/axiom-shell >/dev/null 2>&1")
     -- Idle lock and lock before suspend (swaylock via hypridle).
-    hl.exec_cmd("hypridle -c /etc/axiom/hypridle.conf >/dev/null 2>&1")
+    hl.exec_cmd("exec hypridle -c /etc/axiom/hypridle.conf >/dev/null 2>&1")
     -- Removable media automount is opt-in (enable with ~/.config/axiom/automount or AXIOM_AUTOMOUNT=1).
     hl.exec_cmd([[sh -c 'if [ "${AXIOM_AUTOMOUNT:-0}" = 1 ] || [ -f "$HOME/.config/axiom/automount" ]; then exec udiskie --no-tray >/dev/null 2>&1; fi']])
 end)
@@ -92,9 +92,9 @@ hl.bind("SUPER + SHIFT + N", hl.dsp.exec_cmd("makoctl dismiss -a"))
 hl.bind("SUPER + SHIFT + E", hl.dsp.exec_cmd("axiom-power-menu"))
 
 -- media keys (native WirePlumber + brightnessctl, no shell IPC)
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"), { repeating = true, locked = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { repeating = true, locked = true })
-hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("sh -c 'wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+; pkill -RTMIN+8 waybar'"), { repeating = true, locked = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("sh -c 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-; pkill -RTMIN+8 waybar'"), { repeating = true, locked = true })
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd("sh -c 'wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle; pkill -RTMIN+8 waybar'"), { locked = true })
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl set 10%+"), { repeating = true, locked = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 10%-"), { repeating = true, locked = true })
 

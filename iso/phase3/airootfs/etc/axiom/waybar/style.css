@@ -1,4 +1,4 @@
-/* Axiom lean bar stylesheet (ADR-042) — flat dark programmer palette, zero animations or shadows. */
+/* Axiom lean bar stylesheet (ADR-042, ADR-043) — flat dark programmer palette, zero animations or shadows. */
 * {
   font-family: "JetBrains Mono", monospace;
   font-size: 12px;
@@ -34,15 +34,15 @@ window#waybar {
 }
 
 #clock,
-#wireplumber,
+#custom-volume,
 #network,
-#battery,
-#tray {
+#battery {
   padding: 0 8px;
   color: #e6edf3;
 }
 
-#wireplumber.muted,
+#custom-volume.muted,
+#custom-volume.idle,
 #network.disconnected {
   color: #8b949e;
 }

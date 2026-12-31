@@ -25,6 +25,7 @@ file_permissions=(
   ["/usr/local/bin/axiom-session"]="0:0:755"
   ["/usr/local/bin/axiom-shell"]="0:0:755"
   ["/usr/local/bin/axiom-power-menu"]="0:0:755"
+  ["/usr/local/bin/axiom-volume"]="0:0:755"
   ["/usr/local/bin/axiom-greeting"]="0:0:755"
   ["/usr/local/bin/axiom-terminal"]="0:0:755"
   ["/usr/local/bin/axiom-app"]="0:0:755"

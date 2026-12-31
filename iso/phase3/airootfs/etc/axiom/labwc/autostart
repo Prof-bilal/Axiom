@@ -1,5 +1,6 @@
-# Axiom fallback session (ADR-016, ADR-042): start the lean shell
-# (swaybg + mako + polkit-gnome + supervised waybar) once labwc is running.
+# Axiom fallback session (ADR-016, ADR-042, ADR-043): export Wayland env to
+# systemd --user for on-demand portals, then start the lean shell.
+dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP >/dev/null 2>&1 &
 /usr/local/bin/axiom-shell >/dev/null 2>&1 &
 # Idle lock and lock before suspend (swaylock via hypridle).
 hypridle -c /etc/axiom/hypridle.conf >/dev/null 2>&1 &
