@@ -2,16 +2,26 @@
 # On-demand polkit authentication agent wrapper for Axiom (ADR-044).
 # /usr/local/bin precedes /usr/bin in PATH, so a PATH lookup of "pkexec" reaches this
 # wrapper. It starts polkit-gnome only for the duration of the call (0 MB GTK3 at idle),
-# then runs the real /usr/bin/pkexec with the arguments passed through unchanged.
+# then execs the real /usr/bin/pkexec with the arguments passed through unchanged.
 #
 # Hardening:
-# - Every helper is called by absolute path, and PATH/IFS are reset, so a caller's
-#   PATH or IFS cannot redirect anything this script runs.
+# - PATH and IFS are reset, and LD_* is dropped, before any helper runs.
+# - Every helper is called by absolute path, so a caller's PATH cannot redirect it.
 # - The agent is matched by its full command line: its process name (comm) is cut to
 #   15 characters, so "pgrep -x polkit-gnome-authentication-agent-1" never matches.
 # - Only an agent this wrapper started is stopped afterwards; a resident agent
 #   (AXIOM_POLKIT_RESIDENT=1) or one started by another call is left alone.
-# - If this wrapper is killed, the agent it started is stopped too.
+# - After exec, a watcher waits for this PID to exit and then stops that agent.
+# - exec keeps pkexec's exit code, including a text-agent fallback on the terminal.
+
+# Drop loader injection before any helper or the agent is started. A shell
+# script cannot undo LD_PRELOAD that already affected this interpreter, but
+# every later absolute-path helper and the agent start without those variables.
+unset LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT LD_DEBUG LD_DEBUG_OUTPUT \
+  LD_PROFILE LD_PROFILE_OUTPUT LD_ORIGIN_PATH LD_DYNAMIC_WEAK \
+  LD_SHOW_AUXV LD_ASSUME_KERNEL LD_BIND_NOW LD_VERBOSE LD_WARN \
+  LD_AOUT_LIBRARY_PATH LD_AOUT_PRELOAD LD_HWCAP_MASK LD_USE_LOAD_BIAS \
+  LD_POINTER_GUARD LD_TRACE_LOADED_OBJECTS LD_TRACE_PRELINKING
 
 set -u
 PATH=/usr/bin:/bin
@@ -22,28 +32,32 @@ export PATH
 REAL_PKEXEC=/usr/bin/pkexec
 AGENT=/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 
-agent_pid=""
-cleanup() {
-  if [ -n "$agent_pid" ]; then
-    /usr/bin/kill "$agent_pid" 2>/dev/null || true
-    wait "$agent_pid" 2>/dev/null || true
-    agent_pid=""
-  fi
-}
-trap cleanup EXIT
-trap 'exit 129' HUP
-trap 'exit 130' INT
-trap 'exit 143' TERM
-
 if [ ! -x "$REAL_PKEXEC" ]; then
   echo "pkexec: $REAL_PKEXEC not found" >&2
   exit 127
 fi
 
-agent_running() {
-  /usr/bin/pgrep -u "$1" -f "^(/usr/bin/)?$AGENT" >/dev/null 2>&1
+agent_cmdline_matches() {
+  pid=$1
+  [ -r "/proc/$pid/cmdline" ] || return 1
+  first=$(/usr/bin/tr '\0' '\n' < "/proc/$pid/cmdline" 2>/dev/null | /usr/bin/sed -n '1p')
+  [ "$first" = "$AGENT" ]
 }
 
+agent_running() {
+  want_uid=$1
+  for cmdline in /proc/[0-9]*/cmdline; do
+    [ -r "$cmdline" ] || continue
+    pid=${cmdline#/proc/}
+    pid=${pid%/cmdline}
+    agent_cmdline_matches "$pid" || continue
+    proc_uid=$(/usr/bin/sed -n 's/^Uid:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "/proc/$pid/status" 2>/dev/null)
+    [ "$proc_uid" = "$want_uid" ] && return 0
+  done
+  return 1
+}
+
+agent_pid=""
 if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -x "$AGENT" ]; then
   uid=$(/usr/bin/id -u)
   if ! agent_running "$uid"; then
@@ -55,7 +69,28 @@ if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -x "$AGENT" ]; then
   fi
 fi
 
-# Foreground on purpose: pkexec's text fallback needs the controlling terminal.
-"$REAL_PKEXEC" "$@"
-rc=$?
-exit "$rc"
+if [ -n "$agent_pid" ]; then
+  wrapper_pid=$$
+  started_pid=$agent_pid
+  wrapper_start=$(/usr/bin/awk '{print $22}' "/proc/$wrapper_pid/stat" 2>/dev/null)
+  (
+    trap '' HUP INT TERM
+    PATH=/usr/bin:/bin
+    export PATH
+    while [ -d "/proc/$wrapper_pid" ]; do
+      current_start=$(/usr/bin/awk '{print $22}' "/proc/$wrapper_pid/stat" 2>/dev/null)
+      [ "$current_start" = "$wrapper_start" ] || break
+      /usr/bin/sleep 0.1
+    done
+    if [ -r "/proc/$started_pid/cmdline" ]; then
+      first=$(/usr/bin/tr '\0' '\n' < "/proc/$started_pid/cmdline" 2>/dev/null | /usr/bin/sed -n '1p')
+      if [ "$first" = "$AGENT" ]; then
+        /usr/bin/kill "$started_pid" 2>/dev/null || true
+      fi
+    fi
+  ) </dev/null >/dev/null 2>&1 &
+fi
+
+# Foreground replacement: pkexec's text fallback needs the controlling terminal,
+# and exec preserves the real exit code.
+exec /usr/bin/pkexec "$@"

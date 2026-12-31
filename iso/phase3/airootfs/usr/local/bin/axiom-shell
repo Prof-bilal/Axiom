@@ -24,7 +24,7 @@ fi
 # Opt-in resident polkit agent (off by default to keep GTK3 out of idle RAM; ADR-044).
 if [ "${AXIOM_POLKIT_RESIDENT:-0}" = 1 ] || [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/axiom/polkit-resident" ]; then
   if [ -x /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 ]; then
-    if ! pgrep -u "$(id -u)" -x polkit-gnome-authentication-agent-1 >/dev/null 2>&1; then
+    if ! pgrep -u "$(id -u)" -f '^/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1' >/dev/null 2>&1; then
       GIO_USE_VFS=local GTK_USE_PORTAL=0 DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null \
         /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &
       children="$children $!"

@@ -64,7 +64,10 @@ class LeanShellTests(unittest.TestCase):
         self.assertIn("GIO_USE_VFS=local", script)
         self.assertIn("GTK_USE_PORTAL=0", script)
         self.assertIn("DBUS_SESSION_BUS_ADDRESS=unix:path=/dev/null", script)
-        self.assertIn("/usr/bin/pkexec", script)
+        self.assertIn("exec /usr/bin/pkexec \"$@\"", script)
+        self.assertIn("PATH=/usr/bin:/bin", script)
+        self.assertIn("unset LD_PRELOAD", script)
+        self.assertIn("started_pid=$agent_pid", script)
 
     def test_axiom_status_is_non_waking_and_slow_polling(self):
         script = read("usr/local/bin/axiom-status")
