@@ -589,7 +589,8 @@ def stage_provision(out, disk, vars_src, luks=False):
         listeners = [row.split()[3] for row in o.splitlines() if row.strip()]
         bad = []
         for listener in listeners:
-            host = listener.rsplit(":", 1)[0].strip("[]")
+            # ss includes the device on scoped sockets such as 127.0.0.53%lo:53.
+            host = listener.rsplit(":", 1)[0].strip("[]").partition("%")[0]
             if host == "*" or not ipaddress.ip_address(host).is_loopback:
                 bad.append(listener)
         g.check(rc == 0 and not bad, f"no TCP listeners outside loopback ({bad})")
