@@ -83,13 +83,21 @@ def screen_colours(g, name, targets, tol=40, step=4):
     if os.path.exists(ppm):
         os.unlink(ppm)
     g.monitor(f"screendump {ppm}", settle=1.2)
-    if not os.path.exists(ppm) or os.path.getsize(ppm) == 0:
-        return {k: 0 for k in targets}
-    data = open(ppm, "rb").read()
+    # The monitor may return before QEMU finishes the P6 file, especially on reboot.
+    deadline = time.monotonic() + 10
+    while True:
+        if os.path.exists(ppm):
+            with open(ppm, "rb") as frame:
+                header = frame.read().split(b"\n", 3)
+            if len(header) == 4 and header[0] == b"P6" and header[2] == b"255":
+                w, h = map(int, header[1].split())
+                px = header[3]
+                if w > 0 and h > 0 and len(px) == w * h * 3:
+                    break
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f"incomplete QEMU screenshot: {ppm}")
+        time.sleep(0.1)
     os.unlink(ppm)
-    head = data.split(b"\n", 3)
-    w, h = (int(v) for v in head[1].split())
-    px = head[3]
     counts = {k: 0 for k in targets}
     for i in range(0, w * h * 3, 3 * step):
         r, gr, b = px[i], px[i + 1], px[i + 2]
