@@ -1,0 +1,61 @@
+# Maintainer: Andreas Radke <andyrtr@archlinux.org>
+# Contributor: Jan de Groot <jgc@archlinux.org>
+#
+# Axiom security backport: CVE-2020-27748 (AVG-1420).
+# The four patches below are the Debian tracker Fixed-by commits for
+# CVE-2020-27748 against upstream v1.2.1 (commit 356c380ad6fecc9ce6bea1f6a77986ba67402c80).
+# Source archive and patch checksums are pinned; no network access occurs in build().
+
+pkgname=xdg-utils
+pkgver=1.2.1
+pkgrel=3
+pkgdesc="Command line tools that assist applications with a variety of desktop integration tasks"
+arch=('any')
+url="https://gitlab.freedesktop.org/xdg/xdg-utils"
+license=('MIT')
+depends=('sh' 'file')
+makedepends=('docbook-xsl' 'docbook-xml' 'lynx' 'xmlto')
+optdepends=('kde-cli-tools: for KDE Plasma5 support in xdg-open'
+            'exo: for Xfce support in xdg-open'
+            'pcmanfm: for LXDE support in xdg-open'
+            'perl-file-mimeinfo: for generic support in xdg-open'
+            'perl-net-dbus: Perl extension to dbus used in xdg-screensaver'
+            'perl-x11-protocol: Perl X11 protocol used in xdg-screensaver'
+            'xorg-xset: for X11 support in xdg-screensaver'
+            'xorg-xprop: for X11 support in xdg-screensaver')
+source=("https://gitlab.freedesktop.org/xdg/xdg-utils/-/archive/v${pkgver}/xdg-utils-v${pkgver}.tar.gz"
+        "5f3f563d69ae72bbefe9031c68d8167935abcba5.patch"
+        "be7c2ce232472ed9f090eb5aac62db5481eb2fbc.patch"
+        "592cf2fd21dbe0c3df84006e075fb593d35df930.patch"
+        "9043ac2e8fb729b51bcccf85af536c6d2fc166ae.patch")
+sha256sums=('f6b648c064464c2636884c05746e80428110a576f8daacf46ef2e554dcfdae75'
+            'f91cc8064b3f23388842134447f7ab865230ee4d294b86a45405aa6c60bfc937'
+            '9bb34b7f64bfa59de8a509f25675489c58bce66c16072350475e2fc6f3242cb9'
+            '2b6b32e4369e2bbbc746a82493ef79afe19273b06db73efa97675643391deef8'
+            '194657b89303c8dcb73b5c19729ac6c1d9aa96fab840315d167aa25de05976b5')
+
+prepare() {
+  cd "xdg-utils-v${pkgver}"
+  patch -Np1 -i "${srcdir}/5f3f563d69ae72bbefe9031c68d8167935abcba5.patch"
+  patch -Np1 -i "${srcdir}/be7c2ce232472ed9f090eb5aac62db5481eb2fbc.patch"
+  patch -Np1 -i "${srcdir}/592cf2fd21dbe0c3df84006e075fb593d35df930.patch"
+  patch -Np1 -i "${srcdir}/9043ac2e8fb729b51bcccf85af536c6d2fc166ae.patch"
+}
+
+build() {
+  cd "xdg-utils-v${pkgver}"
+  ./configure --prefix=/usr --mandir=/usr/share/man
+  make
+}
+
+# Upstream's testsuite requires a running X environment and interactive mail
+# clients; the harmless fixture checks live in packages/xdg-utils/test-fixture.sh.
+
+package() {
+  cd "xdg-utils-v${pkgver}"
+  make DESTDIR="${pkgdir}" install
+  install -D -m644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+
+  # install empty directory to prevent xdg-desktop-menu install *.desktop to fail, see FS#33316
+  install -dm755 "$pkgdir"/usr/share/desktop-directories
+}

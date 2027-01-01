@@ -7,6 +7,7 @@ and records the Developer Hub profile. Progress is JSON lines on stdout.
 Secrets: the password is hashed with `openssl passwd -6 -stdin`; hash and LUKS
 passphrase live only in 0600 files on tmpfs that are removed after the run.
 """
+import hashlib
 import json
 import os
 import re
@@ -18,6 +19,16 @@ import time
 import uuid
 
 TARGET = "/mnt"
+# Candidate security backport: xdg-utils 1.2.1-3 (CVE-2020-27748, AVG-1420).
+# The package and its detached signature ship on the live medium; the public
+# key is a dedicated candidate review key, not a production release key.
+LOCAL_PACKAGE_DIR = "/usr/share/axiom/packages"
+LOCAL_PACKAGE_KEY = "/usr/local/lib/axiom-installer/xdg-utils-review-signing.asc"
+LOCAL_PACKAGE_KEY_FPR = "4467C8C79CD940029EBE418A1B549E71BC3BA236"
+LOCAL_PACKAGES = (
+    ("xdg-utils", "1.2.1-3", "xdg-utils-1.2.1-3-any.pkg.tar.zst",
+     "7def24c25bdd1f8fc15d49bf088e34d80e895a57f56d92bd80fd3d3b59db9592"),
+)
 USER_RE = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$")
@@ -433,6 +444,56 @@ def boot_splash(target=TARGET):
         emit("log", message=f"Plymouth splash not set up; text boot used: {e}")
 
 
+def install_local_packages(target=TARGET, source=LOCAL_PACKAGE_DIR, key=LOCAL_PACKAGE_KEY,
+                           fingerprint=LOCAL_PACKAGE_KEY_FPR, packages=LOCAL_PACKAGES,
+                           workdir="/run"):
+    """Install signed Axiom backport packages from the live medium into the target.
+
+    pacman verifies each package against the recorded key in a temporary keyring
+    with LocalFileSigLevel = Required. The target keyring and pacman.conf are
+    not changed, so no trust anchor is added to the installed system.
+    """
+    if not packages:
+        return
+    if not os.path.isfile(key):
+        raise RuntimeError(f"missing local package signing key: {key}")
+    verified = []
+    for name, version, filename, digest in packages:
+        path = os.path.join(source, filename)
+        if not os.path.isfile(path) or not os.path.isfile(path + ".sig"):
+            raise RuntimeError(f"missing signed local package: {name} {version}")
+        sha256 = hashlib.sha256()
+        with open(path, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                sha256.update(chunk)
+        if sha256.hexdigest() != digest:
+            raise RuntimeError(f"local package checksum mismatch: {filename}")
+        verified.append(path)
+    with tempfile.TemporaryDirectory(dir=workdir, prefix="axiom-pkg-") as tmp:
+        os.chmod(tmp, 0o700)
+        gpgdir = os.path.join(tmp, "gnupg")
+        os.mkdir(gpgdir, 0o700)
+        run(["pacman-key", "--gpgdir", gpgdir, "--init"])
+        run(["pacman-key", "--gpgdir", gpgdir, "--add", key])
+        run(["pacman-key", "--gpgdir", gpgdir, "--lsign-key", fingerprint])
+        conf = os.path.join(tmp, "pacman.conf")
+        write_atomic(conf, "[options]\nArchitecture = auto\nSigLevel = Required DatabaseOptional\n"
+                           "LocalFileSigLevel = Required\n")
+        hookdir = os.path.join(target, "etc/pacman.d/hooks")
+        if not os.path.isdir(hookdir):
+            # archinstall does not create the empty hooks directory. Pass an
+            # empty temporary hook directory instead of a missing path.
+            hookdir = os.path.join(tmp, "hooks")
+            os.mkdir(hookdir, 0o700)
+        for path in verified:
+            run(["pacman", "-U", "--noconfirm", "--root", target,
+                 "--dbpath", os.path.join(target, "var/lib/pacman"),
+                 "--logfile", os.path.join(target, "var/log/pacman.log"),
+                 "--cachedir", os.path.join(target, "var/cache/pacman/pkg"),
+                 "--gpgdir", gpgdir, "--config", conf,
+                 "--hookdir", hookdir, path])
+
+
 def require_local_signatures(target=TARGET):
     """Installed systems refuse unsigned or untrusted local package files (audit H3, ADR-032).
 
@@ -486,6 +547,8 @@ def apply_lean_kernel_params(target=TARGET):
 def post_install(f, target=TARGET, started=None):
     progress(88, "Adding the Axiom desktop", "", started)
     apply_overlay(target)
+    progress(90, "Installing security updates", "", started)
+    install_local_packages(target)
     # The overlay adds Axiom app icons to the hicolor theme. The package's icon-theme.cache does not list
     # them, so Quickshell would show generic icons for those apps; rebuild the cache (audit follow-up).
     soft = subprocess.run(["arch-chroot", target, "gtk-update-icon-cache", "-q", "-f", "-t", "/usr/share/icons/hicolor"],

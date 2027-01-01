@@ -1,0 +1,25 @@
+From 9043ac2e8fb729b51bcccf85af536c6d2fc166ae Mon Sep 17 00:00:00 2001
+From: Slatian <baschdel@disroot.org>
+Date: Fri, 9 Feb 2024 10:27:10 +0100
+Subject: [PATCH] Fixed a typo in the xdg-email docs
+
+---
+ scripts/desc/xdg-email.xml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/scripts/desc/xdg-email.xml b/scripts/desc/xdg-email.xml
+index 2ed5d99..dd14cb0 100644
+--- a/scripts/desc/xdg-email.xml
++++ b/scripts/desc/xdg-email.xml
+@@ -153,7 +153,7 @@
+             after xdg-email returns.
+ 	  </simpara>
+ 	  <simpara>
+-         The attach option currently is only implemented for Thunderbird and Icedove on Gnome, Cinnamon, Lxde, Mate, Deepin, KDE, Lxqt and generic desktops with thunderbird as the mailclient or through a custom <command>xdg-email-hook.sh</command>. It will not work with the <envar>MAILE</envar> environment variable.
++         The attach option currently is only implemented for Thunderbird and Icedove on Gnome, Cinnamon, Lxde, Mate, Deepin, KDE, Lxqt and generic desktops with thunderbird as the mailclient or through a custom <command>xdg-email-hook.sh</command>. It will not work with the <envar>MAILER</envar> environment variable.
+ 	  </simpara>
+ 	</listitem>
+       </varlistentry>
+-- 
+GitLab
+

@@ -28,6 +28,16 @@ command -v mkarchiso >/dev/null 2>&1 \
 [ -f "$PROFILE_SRC/profiledef.sh" ] || die "missing profile: $PROFILE_SRC/profiledef.sh"
 [ -f "$SHELL_SRC/shell.qml" ] || die "missing shell entry point: $SHELL_SRC/shell.qml"
 
+XDG_UTILS_PACKAGE="${AXIOM_XDG_UTILS_PACKAGE:-}"
+[ -n "$XDG_UTILS_PACKAGE" ] \
+  || die "AXIOM_XDG_UTILS_PACKAGE must point to the signed xdg-utils 1.2.1-3 package"
+[ "$(basename "$XDG_UTILS_PACKAGE")" = "xdg-utils-1.2.1-3-any.pkg.tar.zst" ] \
+  || die "AXIOM_XDG_UTILS_PACKAGE must name xdg-utils-1.2.1-3-any.pkg.tar.zst"
+[ -f "$XDG_UTILS_PACKAGE" ] && [ -f "$XDG_UTILS_PACKAGE.sig" ] \
+  || die "AXIOM_XDG_UTILS_PACKAGE and its .sig sidecar must exist"
+[ "$(sha256sum "$XDG_UTILS_PACKAGE" | cut -d' ' -f1)" = "7def24c25bdd1f8fc15d49bf088e34d80e895a57f56d92bd80fd3d3b59db9592" ] \
+  || die "AXIOM_XDG_UTILS_PACKAGE checksum does not match the reviewed build"
+
 if [ "$(id -u)" -ne 0 ]; then
   command -v unshare >/dev/null 2>&1 \
     || die "not root and 'unshare' is unavailable; re-run as: sudo $0"
@@ -73,6 +83,15 @@ rm -rf "$WORK/profile/airootfs/usr/local/share/axiom/shell/tests"
 # Installer (Phase 6): backend, TUI and the Developer Hub catalogue.
 install -d "$WORK/profile/airootfs/usr/local/lib/axiom-installer"
 cp "$ROOT"/installer/axiom_install.py "$ROOT"/installer/axiom-installer "$WORK/profile/airootfs/usr/local/lib/axiom-installer/"
+# Signed security backport payload for xdg-utils 1.2.1-3 (CVE-2020-27748).
+# customize_airootfs.sh installs it into the live rootfs with signature checking;
+# the installer installs the same package into the target with signature checking.
+install -D -m 644 "$ROOT/packages/xdg-utils/review-signing-key.asc" \
+  "$WORK/profile/airootfs/usr/local/lib/axiom-installer/xdg-utils-review-signing.asc"
+install -D -m 644 "$ROOT/packages/xdg-utils/review-key-fingerprint.txt" \
+  "$WORK/profile/airootfs/usr/share/axiom/packages/xdg-utils-key-fingerprint.txt"
+install -m 644 "$XDG_UTILS_PACKAGE" "$XDG_UTILS_PACKAGE.sig" \
+  "$WORK/profile/airootfs/usr/share/axiom/packages/"
 cp -r "$ROOT/catalog" "$WORK/profile/airootfs/usr/local/lib/axiom-installer/catalog"
 ln -sf /usr/local/lib/axiom-installer/axiom-installer "$WORK/profile/airootfs/usr/local/bin/axiom-installer"
 install -d "$WORK/profile/airootfs/usr/local/lib/axiom-tui"

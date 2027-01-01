@@ -40,6 +40,18 @@ reference. Redact secrets, file contents, full environments and provider
 payloads. Interrupted mutations are reconciled, never silently replayed. Local
 root can tamper with local logs; do not claim tamper-proof history.
 
+## Packaged security updates
+
+Security updates use reviewed Arch package definitions with pinned upstream and
+patch checksums. A package that backports a published fix is installed with
+pacman signature verification; the candidate `xdg-utils 1.2.1-3` backport of
+CVE-2020-27748 uses a temporary keyring containing a dedicated review key and
+`LocalFileSigLevel = Required`. The installed system's keyring and
+`pacman.conf` are not widened. This review key is not a production trust anchor;
+release key custody remains Phase 10. See
+[`packages/xdg-utils/README.md`](../../packages/xdg-utils/README.md). A backport
+does not resolve unrelated advisories in other packages.
+
 ## Required future review
 
 Review app permissions, agent filesystem/network scopes, secret handling,

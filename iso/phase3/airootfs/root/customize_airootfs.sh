@@ -61,6 +61,24 @@ systemctl enable systemd-timesyncd.service || true
 systemctl --global disable pipewire.service pipewire-pulse.service || true
 systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service || true
 
+# Install the signed xdg-utils security backport into the live rootfs. Use a
+# temporary keyring and Required signature policy; the packaged pacman keyring
+# and pacman.conf are not changed.
+if [ -f /usr/share/axiom/packages/xdg-utils-1.2.1-3-any.pkg.tar.zst ]; then
+  tmpgpg="$(mktemp -d /run/axiom-package-XXXXXX)"
+  tmpconf="/run/axiom-package-pacman.conf"
+  pacman-key --gpgdir "$tmpgpg" --init
+  pacman-key --gpgdir "$tmpgpg" --add /usr/local/lib/axiom-installer/xdg-utils-review-signing.asc
+  pacman-key --gpgdir "$tmpgpg" --lsign-key "$(cat /usr/share/axiom/packages/xdg-utils-key-fingerprint.txt)"
+  printf '[options]\nArchitecture = auto\nSigLevel = Required DatabaseOptional\nLocalFileSigLevel = Required\n' > "$tmpconf"
+  pacman -U --noconfirm --gpgdir "$tmpgpg" --config "$tmpconf" \
+    /usr/share/axiom/packages/xdg-utils-1.2.1-3-any.pkg.tar.zst
+  rm -rf "$tmpgpg" "$tmpconf"
+else
+  echo "customize_airootfs: missing signed xdg-utils 1.2.1-3 payload" >&2
+  exit 1
+fi
+
 # The build injects a build-host GPGDir into the profile pacman.conf; the guest
 # must not carry a build-time path. Drop it so pacman uses the packaged keyring.
 if [ -f /etc/pacman.conf ]; then
