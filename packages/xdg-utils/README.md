@@ -42,6 +42,28 @@ identical package archives; the detached signatures differ because the signing
 operation records a timestamp. The build script pins the package SHA-256, so a
 rebuild that changes it must be reviewed first.
 
+## Production signing and key rotation
+
+The review key recorded here is dedicated to this PR 5 candidate and is not a
+production trust anchor. Production key custody is unavailable, so release
+signing is a release blocker until Phase 10 completes. Production requirements:
+
+- Create dedicated package-signing and ISO/rootfs-signing keys in a controlled
+  environment. Keep private keys offline or in a reviewed HSM or secret store;
+  never commit, export or log private keys, and never give them to pull-request
+  CI.
+- Publish public keys and a signed fingerprint record through a reviewed Axiom
+  release channel. Verify each detached signature against that record before
+  publication.
+- Rotate keys on a documented schedule and immediately on suspected compromise.
+  Publish the new signed fingerprint record, keep the old public key with its
+  revocation status, do not rewrite past evidence, and record the signing key
+  identifier with release artifacts.
+- Before release, replace this review key with a production key, re-sign the
+  reviewed package and ISO, and confirm that installed systems do not trust the
+  review key or any build-only keyring. The temporary review keyring is used
+  only to verify the candidate payload and must not widen target trust.
+
 ## Test
 
 ```sh
