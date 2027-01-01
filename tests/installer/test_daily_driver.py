@@ -1,4 +1,5 @@
 """Phase 8 daily driver: the live image and the installed system agree on packages and wiring."""
+import configparser
 import os
 import sys
 import unittest
@@ -34,6 +35,14 @@ class DailyDriver(unittest.TestCase):
         for dropped in ("NetworkManager", "power-profiles-daemon", "avahi-daemon", "fcitx5"):
             self.assertNotIn(dropped, ai.SERVICES)
         self.assertIn("ENABLED=yes", ai.FIREWALL_SETUP[0])
+
+    def test_resolver_policy_ships_on_live_and_installed_systems(self):
+        directory = "/etc/systemd/resolved.conf.d"
+        self.assertIn(directory, ai.OVERLAY)
+        config = configparser.ConfigParser()
+        config.read_string(read("iso/phase3/airootfs" + directory + "/archiso.conf"))
+        self.assertFalse(config.getboolean("Resolve", "LLMNR"))
+        self.assertTrue(config.getboolean("Resolve", "MulticastDNS"))
 
     def test_both_compositors_start_swayidle_lock_and_opt_in_automount(self):
         for path in ("etc/axiom/sway/config", "etc/axiom/labwc/autostart"):

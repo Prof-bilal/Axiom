@@ -28,6 +28,13 @@ NetworkManager and `nmcli` are no longer installed. Use iwd:
 - `axiom-wifi interactive` opens `iwctl`.
 - Directly: `iwctl station wlan0 scan`, `iwctl station wlan0 get-networks`, `iwctl station wlan0 connect <SSID>`.
 
+On live and installed systems, systemd-resolved uses the DNS stub and disables
+LLMNR globally. This avoids broadcasting unresolved single-label names over
+LLMNR or accepting local replies on port 5355. Keep mDNS enabled for local
+discovery on Ethernet and Wi-Fi. Names queried over mDNS remain visible on
+the local link. Check `resolvectl status`, DNS resolution and both TCP and UDP
+sockets after boot.
+
 iwd stores known networks and reconnects automatically. systemd-networkd does DHCP and addressing (`/etc/iwd/main.conf` leaves network configuration to networkd). The Settings network page hints point to these commands.
 
 ## Measured results (QEMU, TCG, 4 GB RAM, 2 vCPU, 1920x1080, 150 s settle, 60 s measure)

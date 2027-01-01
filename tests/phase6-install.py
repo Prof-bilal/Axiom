@@ -16,6 +16,7 @@ The installer is driven with key events and read back from the screen-text file 
 import argparse
 import base64
 import gzip
+import ipaddress
 import json
 import os
 import re
@@ -98,7 +99,7 @@ def screen_colours(g, name, targets, tol=40, step=4):
     return counts
 
 
-LOGIN_COLOURS = {"wordmark": (0x7C, 0xF0, 0xBE), "box": (0x20, 0xD6, 0xD2), "error": (0xFF, 0x8A, 0x8A)}
+LOGIN_COLOURS = {"wordmark": (0x7C, 0xF0, 0xBE), "box": (0xFF, 0x94, 0x18), "error": (0xFF, 0x8A, 0x8A)}
 
 
 def wait_login_screen(g, timeout=120, want="wordmark", at_least=300):
@@ -584,9 +585,16 @@ def stage_provision(out, disk, vars_src, luks=False):
         g.sh("systemctl restart axiom-provision", 120)
         g.check(time.monotonic() - t0 < 60 and "Developer Hub: done" in g.sh("/usr/local/bin/axiom-provision --status", 20)[1],
                 "re-running the job is idempotent and quick")
-        rc, o = g.sh("ss -ltnH | awk '{print $4}'", 20)
-        bad = [l for l in o.split() if not (l.startswith("127.") or l.startswith("[::1]") or l.startswith("::1"))]
-        g.check(not bad, f"no listeners outside loopback ({bad})")
+        rc, o = g.sh("ss -ltnH", 20)
+        listeners = [row.split()[3] for row in o.splitlines() if row.strip()]
+        bad = []
+        for listener in listeners:
+            host = listener.rsplit(":", 1)[0].strip("[]")
+            if host == "*" or not ipaddress.ip_address(host).is_loopback:
+                bad.append(listener)
+        g.check(rc == 0 and not bad, f"no TCP listeners outside loopback ({bad})")
+        rc, sockets = g.sh("ss -lntuH 'sport = :5355'", 20)
+        g.check(rc == 0 and not sockets.strip(), "no LLMNR TCP or UDP listener")
         halt(g)
         return g
     except Exception:

@@ -95,9 +95,11 @@ for _ in range(120):  # the first-boot oneshot may still be running
 g.check(ok, "first-boot snapper setup finished and the root config exists")
 
 # 2. helper refusals (negative checks)
-# A PATH with `id` but no snapper: the helper must find snapper missing (exit 3), not refuse on the root check.
-rc, out = g.sh("mkdir -p /tmp/nosnap && ln -sf /usr/bin/id /tmp/nosnap/id; env PATH=/tmp/nosnap AXIOM_PKGD_VIA=wrapper /bin/sh /usr/local/bin/axiom-pkgd update; echo RC=$?; rm -rf /tmp/nosnap", 60)
-g.check("RC=3" in out, "update refused when snapper is missing (exit 3, no pacman run)")
+# Keep the root and transaction lock checks intact. Only Snapper should be missing.
+rc, out = g.sh('d=$(mktemp -d) && ln -s /usr/bin/id /usr/bin/flock "$d/" && '
+               'env PATH="$d" AXIOM_PKGD_VIA=wrapper /bin/sh /usr/local/bin/axiom-pkgd update', 60)
+g.check(rc == 3 and "snapshots are not available" in out,
+        "update refused when snapper is missing (exit 3, no pacman run)")
 rc, out = g.sh("AXIOM_PKGD_VIA=wrapper /usr/local/bin/axiom-pkgd rollback abc; echo RC=$?", 30)
 g.check("RC=2" in out and "invalid snapshot number" in out, "rollback refused for a non-numeric snapshot id")
 rc, out = g.sh("/usr/local/bin/axiom-pkgd snapshot 'a;rm -rf /'; echo RC=$?", 30)
