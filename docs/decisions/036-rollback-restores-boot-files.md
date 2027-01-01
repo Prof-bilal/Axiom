@@ -1,6 +1,6 @@
 # ADR 036: A rollback also restores the kernels on /boot
 
-Status: Proposed. Follows the pre-Phase-8 audit (`reports/phase-8/01-repository-audit.md`, finding H5). Amends ADR-033.
+Status: Accepted 2026-11-27. Follows the pre-Phase-8 audit (`reports/phase-8/01-repository-audit.md`, finding H5). Amends ADR-033.
 
 ## Context
 The installed system keeps `/boot` on the FAT ESP (systemd-boot) and the rest on btrfs. A snapper snapshot covers the
@@ -28,6 +28,7 @@ Normal updates are unchanged: the kernel package hooks keep `/boot` consistent w
 - Restoring a snapshot by any other route (booting a snapshot by hand) is not covered.
 - The ESP is still not snapshotted: a power loss between `snapper rollback` and the sync leaves the old mismatch until
   `axiom-boot-sync <n>` is run again.
-- **Not yet verified end to end.** Unit tests (`tests/apps/pkgd.test.mjs`) use fake `mkinitcpio` and temp directories.
-  Required before this ADR is Accepted: a QEMU test that bumps the kernel, snapshots, rolls back, reboots, and loads a module
-  (extend `tests/phase7-update-rollback.py`).
+- **Verified in QEMU 2026-11-27** (`tests/phase7-update-rollback.py`, 27 of 27 on an installed disk): after an update the
+  kernel was swapped (7.3.6 to 7.3.5), rolled back and rebooted; the snapshot's kernel ran, `/boot` held its image and a
+  module loaded. Evidence: `iso/out-stage1/phase7-rerun/` (untracked, local only). Not covered: LUKS installs, real
+  hardware, power loss between rollback and sync.

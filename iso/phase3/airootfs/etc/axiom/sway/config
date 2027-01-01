@@ -1,0 +1,100 @@
+# Axiom lean session compositor config: Sway (ADR-044).
+# Minimal tiling compositor, zero animations/blur/shadows, xwayland disabled by default.
+# Keybinds mirror /etc/axiom/hypr/hyprland.lua.
+
+set $mod Mod4
+set $launcher fuzzel --config /etc/axiom/fuzzel/fuzzel.ini
+set $screenshot sh -c 'mkdir -p "$HOME/Pictures" && f="$HOME/Pictures/screenshot-$(date +%Y%m%d-%H%M%S).png" && grim -g "$(slurp)" "$f" && wl-copy < "$f" && notify-send "Screenshot saved" "$f"'
+set $screenshot_full sh -c 'mkdir -p "$HOME/Pictures" && f="$HOME/Pictures/screenshot-$(date +%Y%m%d-%H%M%S).png" && grim "$f" && wl-copy < "$f" && notify-send "Screenshot saved" "$f"'
+
+xwayland disable
+default_border pixel 1
+default_floating_border pixel 1
+gaps inner 2
+gaps outer 4
+focus_follows_mouse no
+
+# Colors matching Axiom dark theme (#ffb348 active, #2a3a40 inactive, #111518 bg)
+client.focused          #ffb348 #111518 #e6ecee #ffb348 #ffb348
+client.focused_inactive #2a3a40 #111518 #9aa8ae #2a3a40 #2a3a40
+client.unfocused        #2a3a40 #111518 #9aa8ae #2a3a40 #2a3a40
+
+input type:keyboard {
+    repeat_delay 250
+    repeat_rate 35
+}
+
+output * bg #111518 solid_color
+
+# Built-in swaybar (zero GTK3, event-driven / 60s max status script)
+bar {
+    position top
+    height 26
+    font pango:Inter 10
+    status_command /usr/local/bin/axiom-status
+    colors {
+        background #111518
+        statusline #e6ecee
+        separator  #2a3a40
+        focused_workspace  #ffb348 #1b2429 #ffb348
+        active_workspace   #2a3a40 #111518 #e6ecee
+        inactive_workspace #111518 #111518 #9aa8ae
+        urgent_workspace   #ff6b6b #111518 #ff6b6b
+    }
+}
+
+# Export Wayland env to systemd --user for on-demand portals, then start lean shell and swayidle
+exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP >/dev/null 2>&1
+exec /usr/local/bin/axiom-shell >/dev/null 2>&1
+exec swayidle -w timeout 300 'swaylock -f -c 111518' before-sleep 'swaylock -f -c 111518' >/dev/null 2>&1
+exec sh -c 'if [ "${AXIOM_AUTOMOUNT:-0}" = 1 ] || [ -f "$HOME/.config/axiom/automount" ]; then exec udiskie --no-tray >/dev/null 2>&1; fi'
+
+# Applications
+bindsym $mod+Return exec axiom-terminal
+bindsym $mod+Shift+Return exec firefox
+
+# Lean desktop surfaces
+bindsym $mod+d exec $launcher
+bindsym $mod+space exec $launcher
+bindsym $mod+n exec makoctl restore
+bindsym $mod+Shift+n exec makoctl dismiss -a
+bindsym $mod+Shift+e exec axiom-power-menu
+bindsym $mod+l exec swaylock -f -c 111518
+
+# Media keys (refresh axiom-status immediately via SIGUSR1; keeps PipeWire parked until pressed)
+bindsym --locked XF86AudioRaiseVolume exec sh -c 'wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+; pkill -USR1 -f axiom-status'
+bindsym --locked XF86AudioLowerVolume exec sh -c 'wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%-; pkill -USR1 -f axiom-status'
+bindsym --locked XF86AudioMute exec sh -c 'wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle; pkill -USR1 -f axiom-status'
+bindsym --locked XF86MonBrightnessUp exec brightnessctl set 10%+
+bindsym --locked XF86MonBrightnessDown exec brightnessctl set 10%-
+
+# Screenshots
+bindsym Print exec $screenshot
+bindsym $mod+Shift+s exec $screenshot
+bindsym $mod+Print exec $screenshot_full
+
+# Windows
+bindsym $mod+q kill
+bindsym $mod+w kill
+bindsym Mod1+F4 kill
+bindsym $mod+f fullscreen toggle
+bindsym $mod+m floating toggle
+bindsym $mod+h move scratchpad
+bindsym $mod+Shift+h scratchpad show
+floating_modifier $mod normal
+
+# Focus
+bindsym $mod+Left focus left
+bindsym $mod+Right focus right
+bindsym $mod+Up focus up
+bindsym $mod+Down focus down
+
+# Workspaces 1-4
+bindsym $mod+1 workspace number 1
+bindsym $mod+2 workspace number 2
+bindsym $mod+3 workspace number 3
+bindsym $mod+4 workspace number 4
+bindsym $mod+Shift+1 move container to workspace number 1
+bindsym $mod+Shift+2 move container to workspace number 2
+bindsym $mod+Shift+3 move container to workspace number 3
+bindsym $mod+Shift+4 move container to workspace number 4

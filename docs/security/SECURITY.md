@@ -40,6 +40,44 @@ reference. Redact secrets, file contents, full environments and provider
 payloads. Interrupted mutations are reconciled, never silently replayed. Local
 root can tamper with local logs; do not claim tamper-proof history.
 
+## Packaged security updates
+
+Security updates use reviewed Arch package definitions with pinned upstream and
+patch checksums. A package that backports a published fix is installed with
+pacman signature verification; the candidate `xdg-utils 1.2.1-3` backport of
+CVE-2020-27748 uses a temporary keyring containing a dedicated review key and
+`LocalFileSigLevel = Required`. The installed system's keyring and
+`pacman.conf` are not widened. This review key is not a production trust anchor;
+release key custody remains Phase 10. See
+[`packages/xdg-utils/README.md`](../../packages/xdg-utils/README.md). A backport
+does not resolve unrelated advisories in other packages.
+
+### Production signing and key rotation
+
+No production Axiom package or ISO signing key exists in this repository, and
+production key custody is unavailable in the current Phase 8/PR 5 candidate.
+This is a release blocker: do not ship a release signed only by the temporary
+PR 5 review key. Production signing, key custody, rotation, revocation and
+publication approvals remain Phase 10 gates.
+
+Production requirements:
+
+- Generate package-signing and ISO/rootfs-signing keys in a dedicated,
+  access-controlled environment. Keep private key material offline or in a
+  reviewed hardware security module or secret store. Never commit, export or
+  log private keys, and never expose signing credentials to pull-request CI.
+- Publish only the public keys and a signed fingerprint record through a
+  reviewed Axiom release channel. Verify a detached signature against the
+  recorded fingerprint before publication.
+- Rotate keys on a documented schedule and immediately after suspected
+  compromise. Publish the new signed fingerprint record, preserve the old
+  public key with its revocation status and do not rewrite past release
+  evidence. Record the key identifier used for each release artifact.
+- Replace the PR 5 review key with a production key and re-sign the reviewed
+  package and ISO before release. The review key remains isolated to the
+  temporary live verification keyring and must not be added to installed-system
+  trust or promoted to a production trust anchor.
+
 ## Required future review
 
 Review app permissions, agent filesystem/network scopes, secret handling,

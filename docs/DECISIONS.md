@@ -385,3 +385,41 @@ the `axiom-installd` daemon of ADR-026. Full record: [decisions/035-live-desktop
 ## ADR-016 amendment (2026-11-24): Hyprland is the default compositor again
 Per the pre-Phase-8 audit (R1) and the user's decision, `axiom-session` defaults to Hyprland; labwc is the fallback and the
 opt-out (`/etc/axiom/compositor` = `labwc`). ADR-031 is Accepted as the default; the idle RAM/CPU comparison is still to be recorded.
+
+## ADR-037: Axiom Hub 2.0, a universal software store (proposed)
+
+Keep the current Hub UI and replace the engine with live search over the Arch
+sync database and the Flathub AppStream index. Privileged installs stay in
+`axiom-pkgd`. Full record: [decisions/037-universal-software-store.md](decisions/037-universal-software-store.md).
+
+## ADR-042: Replace always-running Quickshell desktop shell with Waybar, Fuzzel, Mako, and Swaybg (accepted)
+
+Replaces the always-running Quickshell desktop shell with `waybar`, `fuzzel`, `mako`, `swaybg`, and `swaylock`, applies a lean Hyprland config (no animations/blur/shadows/rounding, `vfr = true`, `cursor.sync_gsettings_theme = false`, opt-in Xwayland), and makes `avahi-daemon`, `fcitx5`, and `udiskie` opt-in while keeping on-demand QML apps (`axiom-app`) and `axiom-pkgd` at 0 MB idle. Full record: [decisions/042-lean-shell-waybar-fuzzel-mako.md](decisions/042-lean-shell-waybar-fuzzel-mako.md).
+
+## ADR-043: Round 2 idle session cuts (accepted)
+
+Eliminates duplicate D-Bus session buses, makes `at-spi` opt-in (`AXIOM_A11Y=1`), keeps `gvfsd`, `xdg-desktop-portal`, and `pipewire`/`wireplumber` strictly on-demand/socket-activated (with a non-waking `axiom-volume` waybar module), disables `ModemManager` autostart, and removes idle wrapper shells. Full record: [decisions/043-lean-idle-session-cuts.md](decisions/043-lean-idle-session-cuts.md).
+
+## ADR-044: Round 3 lean Sway default, swaybar, on-demand polkit agent, zram, THP=never, iwd + networkd (accepted)
+
+Makes Sway the default compositor with swaybar and `axiom-status`, starts the polkit-gnome agent only during `pkexec` calls, disables transparent huge pages, enables zram swap, masks optional systemd services, and replaces NetworkManager with iwd + systemd-networkd + systemd-resolved (`axiom-wifi` / `iwctl`). Installed QEMU idle `free -m used` measured 461 to 479 MiB, above the 400 MiB target, while total PSS fell to about 96 MiB. Full record: [decisions/044-lean-sway-sub-400mb.md](decisions/044-lean-sway-sub-400mb.md).
+
+## ADR-045: Selective reuse of Omarchy components (accepted)
+
+Axiom harvests proven Omarchy plumbing (hardware quirks, packages, themes, migrations) into `axiom-*` paths with MIT attribution; it does not fork or rebase. Amends ADR-001. Full record: [decisions/045-selective-omarchy-reuse.md](decisions/045-selective-omarchy-reuse.md).
+
+## ADR-046: Image-based installer with deferred first-boot setup (proposed)
+
+Install from a prebuilt root image; machine-specific work runs in a trusted first-boot queue. Full record: [decisions/046-image-based-installer.md](decisions/046-image-based-installer.md).
+
+## ADR-047: Coding-agent integration without a privileged AI path (proposed)
+
+Launcher, usage panel, skills and local models for 0.1; no auto-approve flags, no root agents. Full record: [decisions/047-agent-integration.md](decisions/047-agent-integration.md).
+
+## ADR-048: Default-deny firewall (proposed)
+
+`ufw` default-deny inbound, changes through polkit-gated `axiom-pkgd`. Full record: [decisions/048-firewall.md](decisions/048-firewall.md).
+
+## ADR-049: Desktop keyring (proposed)
+
+`gnome-keyring` unlocked at login via PAM. Full record: [decisions/049-keyring.md](decisions/049-keyring.md).

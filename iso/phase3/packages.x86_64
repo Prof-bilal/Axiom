@@ -121,7 +121,6 @@ virtualbox-guest-utils-nox
 vpnc
 wireless-regdb
 wireless_tools
-wpa_supplicant
 wvdial
 xdg-utils
 xfsprogs
@@ -129,8 +128,6 @@ xl2tpd
 zsh
 
 # --- Axiom Phase 3 desktop environment ---
-networkmanager
-wpa_supplicant
 polkit
 bubblewrap
 minisign
@@ -146,10 +143,8 @@ wayland
 wayland-protocols
 labwc
 # ADR-029: session compositor; labwc above stays as the fallback and for the greeter
-hyprland
 xdg-desktop-portal
 xdg-desktop-portal-wlr
-xdg-desktop-portal-hyprland
 gvfs
 code
 xdg-desktop-portal-gtk
@@ -174,7 +169,6 @@ glib2
 # --- Axiom Phase 5 system experience (ADR-019) ---
 bluez
 bluez-utils
-power-profiles-daemon
 upower
 wlr-randr
 brightnessctl
@@ -197,3 +191,32 @@ fuse2
 distrobox
 podman
 archlinux-appstream-data
+
+# --- Daily driver (Phase 8): idle lock, printing, removable media, viewers. Keep in step with BASE_PACKAGES ---
+cups
+cups-pdf
+cups-pk-helper
+system-config-printer
+avahi
+udisks2
+udiskie
+gvfs-mtp
+imv
+mpv
+zathura
+zathura-pdf-mupdf
+ufw
+
+# --- Lean desktop shell (ADR-042): waybar + fuzzel + mako + swaybg + swaylock + slurp ---
+# Replaces always-running Quickshell desktop shell; quickshell above remains installed only for
+# on-demand QML apps (Hub, Installer, Settings, Files) and greeter (0 MB idle).
+fuzzel
+mako
+swaybg
+swaylock
+slurp
+
+# --- Lean Sway + zram stack (ADR-044) ---
+sway
+swayidle
+zram-generator

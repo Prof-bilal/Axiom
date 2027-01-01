@@ -32,7 +32,7 @@ PageFrame {
     Notice {
         visible: !SystemService.networkAvailable
         warning: true
-        text: "The network service (NetworkManager) is not running, so network state and controls are unavailable."
+        text: "Axiom uses iwd + systemd-networkd. Connect to Wi-Fi in a terminal with: axiom-wifi connect <SSID> (or iwctl)."
     }
 
     SettingsCard {

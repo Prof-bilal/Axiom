@@ -1,24 +1,17 @@
 <?xml version="1.0"?>
 <!--
-  Axiom Phase 3 compositor harness: labwc configuration (ADR-016).
+  Axiom fallback compositor harness: labwc configuration (ADR-016, ADR-042).
 
-  labwc is a temporary, replaceable harness behind the Axiom session adapter,
-  not the Axiom product contract. It provides the protocols the shell uses
-  (wlr-layer-shell, wlr/ext foreign-toplevel, ext-workspace) plus server-side
-  window decorations themed as Axiom (theme "Axiom",
-  /usr/local/share/themes/Axiom/labwc/themerc).
-
-  Visual rules mirror docs/DESKTOP_DESIGN.md.
+  Uses the same lean desktop stack as Hyprland: waybar, fuzzel, mako, swaybg,
+  swaylock (via hypridle), and axiom-power-menu. No rounded corners or drop shadows.
 -->
 <labwc_config>
 
   <core>
     <decoration>server</decoration>
-    <gap>10</gap>
+    <gap>4</gap>
   </core>
 
-  <!-- New windows open centred on the active output; later ones shift
-       down-right so they never hide an existing window exactly. -->
   <placement>
     <policy>cascade</policy>
     <cascadeOffset x="32" y="32" />
@@ -32,28 +25,26 @@
       <layout>:</layout>
       <showTitle>no</showTitle>
     </titlebar>
-    <cornerRadius>16</cornerRadius>
+    <cornerRadius>0</cornerRadius>
     <keepBorder>yes</keepBorder>
     <maximizedDecoration>titlebar</maximizedDecoration>
-    <dropShadows>yes</dropShadows>
+    <dropShadows>no</dropShadows>
     <dropShadowsOnTiled>no</dropShadowsOnTiled>
-    <font place="ActiveWindow"><name>Inter</name><size>10</size><weight>bold</weight></font>
-    <font place="InactiveWindow"><name>Inter</name><size>10</size><weight>bold</weight></font>
-    <font place="MenuHeader"><name>Inter</name><size>10</size><weight>bold</weight></font>
-    <font place="MenuItem"><name>Inter</name><size>10</size></font>
-    <font place="OnScreenDisplay"><name>Inter</name><size>10</size></font>
+    <font place="ActiveWindow"><name>JetBrains Mono</name><size>10</size><weight>bold</weight></font>
+    <font place="InactiveWindow"><name>JetBrains Mono</name><size>10</size><weight>bold</weight></font>
+    <font place="MenuHeader"><name>JetBrains Mono</name><size>10</size><weight>bold</weight></font>
+    <font place="MenuItem"><name>JetBrains Mono</name><size>10</size></font>
+    <font place="OnScreenDisplay"><name>JetBrains Mono</name><size>10</size></font>
   </theme>
 
-  <windowSwitcher preview="yes" outlines="yes">
+  <windowSwitcher preview="no" outlines="yes">
     <osd show="yes" style="classic" output="all" />
     <fields>
-      <field content="icon" width="5%" />
       <field content="desktop_entry_name" width="30%" />
-      <field content="title" width="65%" />
+      <field content="title" width="70%" />
     </fields>
   </windowSwitcher>
 
-  <!-- The Axiom panel shows workspace state, so no compositor OSD. -->
   <desktops>
     <popupTime>0</popupTime>
     <names>
@@ -70,33 +61,30 @@
   </focus>
 
   <keyboard>
-    <repeatRate>25</repeatRate>
-    <repeatDelay>600</repeatDelay>
+    <repeatRate>35</repeatRate>
+    <repeatDelay>250</repeatDelay>
 
     <!-- applications -->
     <keybind key="W-Return"><action name="Execute" command="axiom-terminal" /></keybind>
     <keybind key="W-S-Return"><action name="Execute" command="firefox" /></keybind>
 
-    <!-- Axiom Shell surfaces (IPC addressed by config path) -->
-    <keybind key="W-d"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom toggleLauncher" /></keybind>
-    <keybind key="W-space"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom toggleLauncher" /></keybind>
-    <keybind key="W-a"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom toggleAxiomMenu" /></keybind>
-    <keybind key="W-s"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom toggleActivities" /></keybind>
-    <keybind key="W-n"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom toggleNotificationCenter" /></keybind>
-    <keybind key="W-c"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom toggleControlCenter" /></keybind>
-    <keybind key="W-S-e"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom toggleSessionMenu" /></keybind>
+    <!-- lean desktop surfaces (fuzzel, mako, axiom-power-menu) -->
+    <keybind key="W-d"><action name="Execute" command="fuzzel --config /etc/axiom/fuzzel/fuzzel.ini" /></keybind>
+    <keybind key="W-space"><action name="Execute" command="fuzzel --config /etc/axiom/fuzzel/fuzzel.ini" /></keybind>
+    <keybind key="W-n"><action name="Execute" command="makoctl restore" /></keybind>
+    <keybind key="W-S-n"><action name="Execute" command="makoctl dismiss -a" /></keybind>
+    <keybind key="W-S-e"><action name="Execute" command="axiom-power-menu" /></keybind>
 
-    <!-- screenshot and recording bar -->
-    <keybind key="Print"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom toggleCapture" /></keybind>
-    <keybind key="W-S-s"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom toggleCapture" /></keybind>
+    <!-- screenshot (region to file + clipboard via grim/slurp/wl-copy) -->
+    <keybind key="Print"><action name="Execute" command="sh -c 'mkdir -p &quot;$HOME/Pictures&quot; &amp;&amp; f=&quot;$HOME/Pictures/screenshot-$(date +%Y%m%d-%H%M%S).png&quot; &amp;&amp; grim -g &quot;$(slurp)&quot; &quot;$f&quot; &amp;&amp; wl-copy &lt; &quot;$f&quot; &amp;&amp; notify-send &quot;Screenshot saved&quot; &quot;$f&quot;'" /></keybind>
+    <keybind key="W-S-s"><action name="Execute" command="sh -c 'mkdir -p &quot;$HOME/Pictures&quot; &amp;&amp; f=&quot;$HOME/Pictures/screenshot-$(date +%Y%m%d-%H%M%S).png&quot; &amp;&amp; grim -g &quot;$(slurp)&quot; &quot;$f&quot; &amp;&amp; wl-copy &lt; &quot;$f&quot; &amp;&amp; notify-send &quot;Screenshot saved&quot; &quot;$f&quot;'" /></keybind>
 
-    <!-- media keys: change the level through the shell and show the on-screen display -->
-    <keybind key="XF86AudioRaiseVolume" allowWhenLocked="yes"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom volumeStep 5" /></keybind>
-    <keybind key="XF86AudioLowerVolume" allowWhenLocked="yes"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom volumeStep -5" /></keybind>
-    <keybind key="XF86AudioMute" allowWhenLocked="yes"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom volumeMute" /></keybind>
-    <keybind key="XF86MonBrightnessUp" allowWhenLocked="yes"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom brightnessStep 10" /></keybind>
-    <keybind key="XF86MonBrightnessDown" allowWhenLocked="yes"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom brightnessStep -10" /></keybind>
-    <keybind key="Caps_Lock" onRelease="yes"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom capsLock" /></keybind>
+    <!-- media keys (native WirePlumber + brightnessctl) -->
+    <keybind key="XF86AudioRaiseVolume" allowWhenLocked="yes"><action name="Execute" command="wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+" /></keybind>
+    <keybind key="XF86AudioLowerVolume" allowWhenLocked="yes"><action name="Execute" command="wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-" /></keybind>
+    <keybind key="XF86AudioMute" allowWhenLocked="yes"><action name="Execute" command="wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" /></keybind>
+    <keybind key="XF86MonBrightnessUp" allowWhenLocked="yes"><action name="Execute" command="brightnessctl set 10%+" /></keybind>
+    <keybind key="XF86MonBrightnessDown" allowWhenLocked="yes"><action name="Execute" command="brightnessctl set 10%-" /></keybind>
 
     <!-- windows -->
     <keybind key="W-q"><action name="Close" /></keybind>
@@ -107,24 +95,17 @@
     <keybind key="W-f"><action name="ToggleFullscreen" /></keybind>
     <keybind key="W-h"><action name="Iconify" /></keybind>
 
-    <!-- focus: previous/next window (labwc has no directional focus action) -->
+    <!-- focus: previous/next window -->
     <keybind key="W-Left"><action name="PreviousWindowImmediate" /></keybind>
     <keybind key="W-Right"><action name="NextWindowImmediate" /></keybind>
 
-    <!-- Alt+Tab opens the Axiom window switcher; letting go of Alt picks the window -->
-    <keybind key="A-Tab"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom switcherNext" /></keybind>
-    <keybind key="A-S-Tab"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom switcherPrev" /></keybind>
-    <keybind key="Alt_L" onRelease="yes"><action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom switcherCommit" /></keybind>
+    <!-- native labwc window switcher -->
+    <keybind key="A-Tab"><action name="NextWindow" /></keybind>
+    <keybind key="A-S-Tab"><action name="PreviousWindow" /></keybind>
 
-    <!-- snap to a half (the shell shows the zone), centre -->
-    <keybind key="W-A-Left">
-      <action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom snapHint left" />
-      <action name="SnapToEdge" direction="left" />
-    </keybind>
-    <keybind key="W-A-Right">
-      <action name="Execute" command="qs ipc -p /usr/local/share/axiom/shell call axiom snapHint right" />
-      <action name="SnapToEdge" direction="right" />
-    </keybind>
+    <!-- snap to a half, centre -->
+    <keybind key="W-A-Left"><action name="SnapToEdge" direction="left" /></keybind>
+    <keybind key="W-A-Right"><action name="SnapToEdge" direction="right" /></keybind>
     <keybind key="W-A-Down"><action name="MoveTo" x="center" y="center" /></keybind>
 
     <!-- workspaces -->
@@ -140,7 +121,6 @@
     <keybind key="W-S-Tab"><action name="GoToDesktop" to="left" wrap="yes" /></keybind>
   </keyboard>
 
-  <!-- Super + left drag moves, Super + right drag resizes (labwc defaults kept). -->
   <mouse>
     <default />
     <context name="Frame">
@@ -148,7 +128,6 @@
       <mousebind button="W-Right" action="Drag"><action name="Resize" /></mousebind>
     </context>
   </mouse>
-
 
   <!-- The installer draws its own title strip and is dragged from it (ADR-035). -->
   <windowRules>

@@ -1,0 +1,30 @@
+From be7c2ce232472ed9f090eb5aac62db5481eb2fbc Mon Sep 17 00:00:00 2001
+From: Slatian <baschdel@disroot.org>
+Date: Sat, 14 Oct 2023 14:14:56 +0200
+Subject: [PATCH] Give the hookscript an option so that possible future changes
+ can be communicated clearly
+
+---
+ scripts/xdg-email.in | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/scripts/xdg-email.in b/scripts/xdg-email.in
+index 6d83b0a..7a45370 100644
+--- a/scripts/xdg-email.in
++++ b/scripts/xdg-email.in
+@@ -444,7 +444,11 @@ mailto="$(echo "${mailto}"| sed 's/[?&]$//')"
+ [ x"${mailto}" != x"" ] || exit_failure_syntax
+ 
+ if command -v @NAME@-hook.sh > /dev/null; then
+-    @NAME@-hook.sh "${mailto}" "$attach"
++	if [ -z "$attach" ] ; then
++	    @NAME@-hook.sh "${mailto}"
++	else
++	    @NAME@-hook.sh "${mailto}" --attach-files "$attach"
++	fi
+     if [ $? -eq 0 ]; then
+         exit_success
+     else
+-- 
+GitLab
+

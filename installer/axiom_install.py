@@ -7,6 +7,7 @@ and records the Developer Hub profile. Progress is JSON lines on stdout.
 Secrets: the password is hashed with `openssl passwd -6 -stdin`; hash and LUKS
 passphrase live only in 0600 files on tmpfs that are removed after the run.
 """
+import hashlib
 import json
 import os
 import re
@@ -18,6 +19,16 @@ import time
 import uuid
 
 TARGET = "/mnt"
+# Candidate security backport: xdg-utils 1.2.1-3 (CVE-2020-27748, AVG-1420).
+# The package and its detached signature ship on the live medium; the public
+# key is a dedicated candidate review key, not a production release key.
+LOCAL_PACKAGE_DIR = "/usr/share/axiom/packages"
+LOCAL_PACKAGE_KEY = "/usr/local/lib/axiom-installer/xdg-utils-review-signing.asc"
+LOCAL_PACKAGE_KEY_FPR = "4467C8C79CD940029EBE418A1B549E71BC3BA236"
+LOCAL_PACKAGES = (
+    ("xdg-utils", "1.2.1-3", "xdg-utils-1.2.1-3-any.pkg.tar.zst",
+     "7def24c25bdd1f8fc15d49bf088e34d80e895a57f56d92bd80fd3d3b59db9592"),
+)
 USER_RE = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$")
@@ -42,21 +53,38 @@ def write_atomic(path, text):
 # Desktop set mirrors the Phase 3/5 package list (iso/phase3/packages.x86_64).
 BASE_PACKAGES = [
     "base-devel", "git", "nano", "vim", "openssh", "sudo", "zsh", "btrfs-progs", "snapper", "cryptsetup",
-    "networkmanager", "wpa_supplicant", "polkit", "dbus", "pipewire", "pipewire-pulse", "pipewire-alsa",
-    "wireplumber", "alsa-utils", "mesa", "libglvnd", "wayland", "wayland-protocols", "labwc", "hyprland",
+    "iwd", "polkit", "dbus", "pipewire", "pipewire-pulse", "pipewire-alsa",
+    "wireplumber", "alsa-utils", "mesa", "libglvnd", "wayland", "wayland-protocols", "labwc", "sway",
     "xdg-desktop-portal", "xdg-desktop-portal-wlr", "xdg-desktop-portal-gtk", "gvfs", "quickshell",
     "qt6-declarative", "qt6-wayland", "qt6-svg", "qt6-5compat", "noto-fonts", "ttf-dejavu", "inter-font",
     "ttf-jetbrains-mono", "adwaita-icon-theme", "hicolor-icon-theme", "foot", "mousepad", "firefox",
-    "libnotify", "xdg-utils", "glib2", "bluez", "bluez-utils", "power-profiles-daemon", "upower",
+    "libnotify", "xdg-utils", "glib2", "bluez", "bluez-utils", "upower",
     "wlr-randr", "brightnessctl", "xkeyboard-config", "greetd", "python", "linux-firmware",
     "qemu-guest-agent", "mkinitcpio", "intel-ucode", "amd-ucode", "kbd", "plymouth",
     # Runtime deps of shipped apps (audit H1): Capture, AppImage/Flatpak install, Hub podman items,
     # polkit agent fallback, removable-media filesystems, and screen sharing on Hyprland.
     "grim", "wf-recorder", "wl-clipboard", "minisign", "bubblewrap", "flatpak", "distrobox", "podman",
-    "polkit-gnome", "xdg-desktop-portal-hyprland", "rsync", "less", "man-db", "dosfstools", "exfatprogs",
+    "polkit-gnome", "zram-generator", "rsync", "less", "man-db", "dosfstools", "exfatprogs",
     "usbutils", "archlinux-appstream-data",
+    # Hub user-scope installers (npm, pipx, AppImage runtime), as on the live image.
+    "npm", "python-pipx", "fuse2",
+    # Daily driver (Phase 8): idle lock, firewall (ADR-048), printing, removable media, viewers.
+    "swayidle", "ufw", "cups", "cups-pdf", "cups-pk-helper", "system-config-printer", "avahi",
+    # Lean desktop shell (ADR-042); quickshell above is kept only for on-demand QML apps (0 MB idle).
+    "fuzzel", "mako", "swaybg", "swaylock", "slurp",
+    "udisks2", "udiskie", "gvfs-mtp", "imv", "mpv", "zathura", "zathura-pdf-mupdf",
 ]
-SERVICES = ["NetworkManager", "bluetooth", "power-profiles-daemon", "systemd-timesyncd", "qemu-guest-agent"]
+# ADR-042: cups.socket is socket-activated (0 MB idle); avahi-daemon, fcitx5, and docker.socket are opt-in
+# (enable docker.socket rather than docker.service if Docker is installed). No browser prewarm.
+SERVICES = ["systemd-networkd", "systemd-resolved", "iwd", "bluetooth", "systemd-timesyncd", "ufw", "cups.socket"]
+# ADR-044: optional services masked at install time to keep idle RAM <400 MiB.
+MASKED_SERVICES = [
+    "systemd-homed.service", "systemd-homed-activate.service",
+    "systemd-userdbd.service", "systemd-userdbd.socket",
+    "systemd-nsresourced.service", "systemd-nsresourced.socket",
+    "systemd-coredump.socket", "ModemManager.service",
+    "systemd-networkd-wait-online.service",
+]
 
 # Snapshots for updates and rollback (ADR-033). Inside the installer's chroot /.snapshots is busy,
 # so the setup is a one-time service that runs on the first boot of the installed system, when
@@ -99,17 +127,22 @@ RemainAfterExit=yes
 WantedBy=multi-user.target
 EOU
 systemctl enable axiom-snapper-setup.service"""]
+# ADR-048: ufw ships with ENABLED=no; its packaged defaults deny inbound and allow outbound.
+FIREWALL_SETUP = ["sed -i 's/^ENABLED=no/ENABLED=yes/' /etc/ufw/ufw.conf && grep -q '^ENABLED=yes' /etc/ufw/ufw.conf"]
+
 # Axiom-owned files copied from the live medium into the target (nothing else).
 OVERLAY = [
     "/etc/axiom", "/etc/polkit-1/rules.d/50-axiom-session-power.rules",
     "/etc/polkit-1/rules.d/51-axiom-system-settings.rules", "/etc/xdg/foot", "/etc/xdg/gtk-3.0",
     "/etc/xdg/gtk-4.0", "/etc/xdg/mimeapps.list", "/etc/pam.d/axiom-lock", "/usr/local/lib/axiom-greeter", "/usr/local/lib/axiom-tui", "/usr/local/lib/axiom-provision",
     "/usr/local/bin/axiom-provision", "/usr/share/plymouth/themes/axiom",
-    "/etc/systemd/system/power-profiles-daemon.service.d",
+    "/etc/iwd/main.conf", "/etc/systemd/network", "/etc/systemd/resolved.conf.d",
+    "/etc/systemd/zram-generator.conf", "/etc/sysctl.d/99-axiom-zram.conf", "/etc/systemd/coredump.conf.d",
     "/usr/local/bin/axiom-app", "/usr/local/bin/axiom-greeting", "/usr/local/bin/axiom-session",
-    "/usr/local/bin/axiom-shell", "/usr/local/bin/axiom-terminal", "/usr/local/share/axiom",
+    "/usr/local/bin/axiom-shell", "/usr/local/bin/axiom-status", "/usr/local/bin/axiom-power-menu", "/usr/local/bin/axiom-volume", "/usr/local/bin/axiom-wifi", "/usr/local/bin/pkexec", "/usr/local/bin/axiom-terminal", "/usr/local/share/axiom",
+    "/etc/systemd/user-preset/50-axiom-lean.preset",
     "/usr/local/bin/axiom-pkgd", "/usr/local/bin/axiom-pkg-update", "/usr/local/bin/axiom-pkg-rollback", "/usr/local/bin/axiom-boot-sync", "/usr/local/bin/axiom-hub", "/usr/local/lib/axiom-hub",
-    "/usr/local/share/applications", "/usr/share/icons/axiom-cursors", "/usr/share/icons/default", "/usr/share/icons/hicolor/256x256/apps",
+    "/usr/share/axiom/keys", "/usr/local/share/applications", "/usr/share/icons/axiom-cursors", "/usr/share/icons/default", "/usr/share/icons/hicolor/256x256/apps",
     "/usr/share/icons/hicolor/scalable", "/usr/local/share/themes",
 ]
 
@@ -235,8 +268,11 @@ def build_config(f, disk_path, disk_bytes):
                  "status": "create", "type": "primary"}]}]},
         "hostname": f["hostname"], "kernels": ["linux", "linux-lts"],
         "locale_config": {"kb_layout": f["keyboard"], "sys_enc": "UTF-8", "sys_lang": f["locale"]},
-        "network_config": {"type": "nm"}, "ntp": True, "offline": False,
-        "packages": BASE_PACKAGES, "services": SERVICES, "custom_commands": SNAPPER_SETUP,
+        # Keep archinstall aligned with the image and overlay.  "nm" installs and
+        # enables NetworkManager; the lean image deliberately uses standalone iwd
+        # with systemd-networkd and systemd-resolved instead.
+        "network_config": {"type": "iwd"}, "ntp": True, "offline": False,
+        "packages": BASE_PACKAGES, "services": SERVICES, "custom_commands": SNAPPER_SETUP + FIREWALL_SETUP,
         "swap": {"enabled": True, "algorithm": "zstd"}, "timezone": f["timezone"], "script": "guided",
     }
     if f["luks"]:
@@ -252,7 +288,7 @@ def hash_password(pw):
 
 def build_creds(f):
     creds = {"users": [{"username": f["username"], "enc_password": hash_password(f["password"]),
-                        "sudo": True, "groups": ["wheel", "video", "input", "audio", "rfkill", "tty"]}]}
+                        "sudo": True, "groups": ["wheel", "video", "audio", "rfkill"]}]}
     if f["luks"]:
         creds["encryption_password"] = f["luks_passphrase"]
     return creds
@@ -408,6 +444,56 @@ def boot_splash(target=TARGET):
         emit("log", message=f"Plymouth splash not set up; text boot used: {e}")
 
 
+def install_local_packages(target=TARGET, source=LOCAL_PACKAGE_DIR, key=LOCAL_PACKAGE_KEY,
+                           fingerprint=LOCAL_PACKAGE_KEY_FPR, packages=LOCAL_PACKAGES,
+                           workdir="/run"):
+    """Install signed Axiom backport packages from the live medium into the target.
+
+    pacman verifies each package against the recorded key in a temporary keyring
+    with LocalFileSigLevel = Required. The target keyring and pacman.conf are
+    not changed, so no trust anchor is added to the installed system.
+    """
+    if not packages:
+        return
+    if not os.path.isfile(key):
+        raise RuntimeError(f"missing local package signing key: {key}")
+    verified = []
+    for name, version, filename, digest in packages:
+        path = os.path.join(source, filename)
+        if not os.path.isfile(path) or not os.path.isfile(path + ".sig"):
+            raise RuntimeError(f"missing signed local package: {name} {version}")
+        sha256 = hashlib.sha256()
+        with open(path, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                sha256.update(chunk)
+        if sha256.hexdigest() != digest:
+            raise RuntimeError(f"local package checksum mismatch: {filename}")
+        verified.append(path)
+    with tempfile.TemporaryDirectory(dir=workdir, prefix="axiom-pkg-") as tmp:
+        os.chmod(tmp, 0o700)
+        gpgdir = os.path.join(tmp, "gnupg")
+        os.mkdir(gpgdir, 0o700)
+        run(["pacman-key", "--gpgdir", gpgdir, "--init"])
+        run(["pacman-key", "--gpgdir", gpgdir, "--add", key])
+        run(["pacman-key", "--gpgdir", gpgdir, "--lsign-key", fingerprint])
+        conf = os.path.join(tmp, "pacman.conf")
+        write_atomic(conf, "[options]\nArchitecture = auto\nSigLevel = Required DatabaseOptional\n"
+                           "LocalFileSigLevel = Required\n")
+        hookdir = os.path.join(target, "etc/pacman.d/hooks")
+        if not os.path.isdir(hookdir):
+            # archinstall does not create the empty hooks directory. Pass an
+            # empty temporary hook directory instead of a missing path.
+            hookdir = os.path.join(tmp, "hooks")
+            os.mkdir(hookdir, 0o700)
+        for path in verified:
+            run(["pacman", "-U", "--noconfirm", "--root", target,
+                 "--dbpath", os.path.join(target, "var/lib/pacman"),
+                 "--logfile", os.path.join(target, "var/log/pacman.log"),
+                 "--cachedir", os.path.join(target, "var/cache/pacman/pkg"),
+                 "--gpgdir", gpgdir, "--config", conf,
+                 "--hookdir", hookdir, path])
+
+
 def require_local_signatures(target=TARGET):
     """Installed systems refuse unsigned or untrusted local package files (audit H3, ADR-032).
 
@@ -444,9 +530,31 @@ def propagate_console(target=TARGET, cmdline="/proc/cmdline"):
         write_atomic(path, "\n".join(lines) + "\n")
 
 
+def apply_lean_kernel_params(target=TARGET):
+    """Append transparent_hugepage=never to installed systemd-boot entries (ADR-044)."""
+    entries = os.path.join(target, "boot/loader/entries")
+    if not os.path.isdir(entries):
+        return
+    param = "transparent_hugepage=never"
+    for name in os.listdir(entries):
+        path = os.path.join(entries, name)
+        lines = open(path).read().splitlines()
+        out = [(l.rstrip() + " " + param) if l.startswith("options") and param not in l else l
+               for l in lines]
+        write_atomic(path, "\n".join(out) + "\n")
+
+
 def post_install(f, target=TARGET, started=None):
     progress(88, "Adding the Axiom desktop", "", started)
     apply_overlay(target)
+    progress(90, "Installing security updates", "", started)
+    install_local_packages(target)
+    # The overlay adds Axiom app icons to the hicolor theme. The package's icon-theme.cache does not list
+    # them, so Quickshell would show generic icons for those apps; rebuild the cache (audit follow-up).
+    soft = subprocess.run(["arch-chroot", target, "gtk-update-icon-cache", "-q", "-f", "-t", "/usr/share/icons/hicolor"],
+                          env=ENV, capture_output=True, text=True)
+    if soft.returncode != 0:
+        print(f"warning: could not rebuild the icon cache: {soft.stderr.strip()}", file=sys.stderr)
     shutil.copy2("/etc/axiom/os-release", os.path.join(target, "etc/os-release")) if os.path.exists(
         "/etc/axiom/os-release") else None
     progress(93, "Creating your account", "", started)
@@ -461,7 +569,7 @@ def post_install(f, target=TARGET, started=None):
     shutil.copy2("/etc/axiom/zshrc", os.path.join(home, ".zshrc"))
     run(chroot + ["chown", f"{f['username']}:{f['username']}", f"/home/{f['username']}/.zshrc"])
     run(chroot + ["install", "-d", "-m", "0700", "-o", f["username"], "-g", f["username"],
-                  f"/home/{f['username']}/.config/axiom"])
+                  f"/home/{f['username']}/.config", f"/home/{f['username']}/.config/axiom"])
     prof = json.dumps(build_profile(f), indent=2) + "\n"
     run(chroot + ["install", "-d", "-m", "0755", "/var/lib/axiom"])
     for dst in ("/var/lib/axiom/profile.json", f"/home/{f['username']}/.config/axiom/dev-profile.json"):
@@ -497,6 +605,15 @@ def post_install(f, target=TARGET, started=None):
     run(chroot + ["systemctl", "enable", "greetd.service"])
     shutil.copy2("/usr/local/lib/axiom-provision/axiom-provision.service", os.path.join(target, "etc/systemd/system/axiom-provision.service"))
     run(chroot + ["systemctl", "enable", "axiom-provision.service"])
+    # ADR-043: socket-activate PipeWire/WirePlumber so audio stays at 0 MB idle.
+    run(chroot + ["systemctl", "--global", "disable", "pipewire.service", "pipewire-pulse.service"])
+    run(chroot + ["systemctl", "--global", "enable", "pipewire.socket", "pipewire-pulse.socket", "wireplumber.service"])
+    # ADR-044: point resolv.conf at systemd-resolved stub and mask unused optional services.
+    resolv = os.path.join(target, "etc/resolv.conf")
+    if os.path.lexists(resolv):
+        os.unlink(resolv)
+    os.symlink("/run/systemd/resolve/stub-resolv.conf", resolv)
+    run(chroot + ["systemctl", "mask"] + MASKED_SERVICES)
     # sudo for wheel (password required)
     # Created 0440 from the start so the file is never briefly readable at the default umask (audit S6).
     with os.fdopen(os.open(os.path.join(target, "etc/sudoers.d/10-wheel"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o440), "w") as fh:
@@ -504,6 +621,7 @@ def post_install(f, target=TARGET, started=None):
     require_local_signatures(target)
     propagate_console(target)
     boot_splash(target)
+    apply_lean_kernel_params(target)
     progress(97, "Finishing up", "", started)
 
 
